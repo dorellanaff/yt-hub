@@ -280,8 +280,9 @@ body {
 }
 
 .queue-list {
-  max-height: 120px;
+  max-height: 180px;
   overflow-y: auto;
+  padding-right: 2px;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -295,11 +296,20 @@ body {
   border: 1px solid transparent;
   background: rgba(255, 255, 255, 0.03);
   color: var(--text);
+  font-family: inherit;
   font-size: 12px;
+  line-height: 1.4;
   cursor: pointer;
+  /* Do not let the flex column squash rows: that clipped the text vertically. */
+  flex: 0 0 auto;
+  min-height: 30px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.queue-item:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .queue-item.active {

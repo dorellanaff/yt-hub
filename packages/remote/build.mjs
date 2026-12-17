@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
+import { zipSync } from 'fflate';
 import esbuild from 'esbuild';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -128,8 +129,38 @@ await esbuild.build({
   outfile: path.join(distDir, 'remote.js')
 });
 
-for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icon.svg']) {
+for (const file of ['index.html', 'extension.html', 'styles.css', 'manifest.webmanifest', 'icon.svg']) {
   fs.copyFileSync(path.join(srcDir, file), path.join(distDir, file));
+}
+
+// Ship the browser extension as downloadable zips (built earlier by @yt-hub/extension).
+// Sourcemaps are left out; manifest.json must sit at the zip root.
+function zipDir(dir) {
+  const files = {};
+  const walk = (current, prefix) => {
+    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
+      const full = path.join(current, entry.name);
+      if (entry.isDirectory()) walk(full, `${prefix}${entry.name}/`);
+      else if (!entry.name.endsWith('.map')) files[`${prefix}${entry.name}`] = new Uint8Array(fs.readFileSync(full));
+    }
+  };
+  walk(dir, '');
+  return Buffer.from(zipSync(files, { level: 9 }));
+}
+
+const extRoot = path.resolve(root, '../extension');
+const zips = [
+  ['dist', 'yt-hub-extension-chrome.zip'],
+  ['dist-firefox', 'yt-hub-extension-firefox.zip']
+];
+for (const [folder, name] of zips) {
+  const dir = path.join(extRoot, folder);
+  if (fs.existsSync(path.join(dir, 'manifest.json'))) {
+    fs.writeFileSync(path.join(distDir, name), zipDir(dir));
+    console.log(`  + ${name}`);
+  } else {
+    console.log(`  (skipped ${name}: build @yt-hub/extension first)`);
+  }
 }
 
 console.log(`Built @yt-hub/remote -> dist/ (relay: ${RELAY_URL || 'same-origin local bridge'})`);

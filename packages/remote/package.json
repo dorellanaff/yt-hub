@@ -8,6 +8,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "@yt-hub/shared": "*"
+    "@yt-hub/shared": "*",
+    "fflate": "^0.8.4"
   }
 }

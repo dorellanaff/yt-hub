@@ -97,7 +97,9 @@ for (const size of [16, 48, 128]) {
 // Where the cloud relay (Cloudflare Worker) and the remote PWA (Vercel) live.
 // Override at build time:  RELAY_URL=https://... REMOTE_URL=https://... npm run build
 const RELAY_URL = process.env.RELAY_URL ?? 'http://localhost:8787';
-const REMOTE_URL = process.env.REMOTE_URL ?? 'http://localhost:5173';
+const REMOTE_URL =
+  process.env.REMOTE_URL ??
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : 'http://localhost:5173');
 const define = {
   __RELAY_URL__: JSON.stringify(RELAY_URL),
   __REMOTE_URL__: JSON.stringify(REMOTE_URL)
