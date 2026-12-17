@@ -69,10 +69,6 @@ const genCodeBtn = $<HTMLButtonElement>('gen-code-btn');
 const cloudCopyBtn = $<HTMLButtonElement>('cloud-copy-btn');
 const cloudNewBtn = $<HTMLButtonElement>('cloud-new-btn');
 const revokeBtn = $<HTMLButtonElement>('revoke-btn');
-const modeSelect = $<HTMLSelectElement>('mode-select');
-const relayUrlInput = $<HTMLInputElement>('relay-url-input');
-const remoteUrlInput = $<HTMLInputElement>('remote-url-input');
-const saveCloudBtn = $<HTMLButtonElement>('save-cloud-btn');
 
 let connectionMode: 'cloud' | 'local' = 'cloud';
 let cloudLinkUrl = '';
@@ -112,9 +108,6 @@ async function loadPhonePanel(): Promise<void> {
     paired: boolean;
   };
   connectionMode = cfg.mode;
-  modeSelect.value = cfg.mode;
-  if (document.activeElement !== relayUrlInput) relayUrlInput.value = cfg.relayUrl;
-  if (document.activeElement !== remoteUrlInput) remoteUrlInput.value = cfg.remoteUrl;
   cloudSection.classList.toggle('hidden', cfg.mode !== 'cloud');
   localSection.classList.toggle('hidden', cfg.mode !== 'local');
   if (cfg.mode === 'local') {
@@ -162,7 +155,7 @@ async function generateCode(): Promise<void> {
       remoteUrl?: string;
     };
     if (!res.ok || !res.code) {
-      showCloudError(res.error ?? 'No se pudo generar el código. Revisa la URL del relay en Avanzado.');
+      showCloudError(res.error ?? 'No se pudo generar el código. Revisa tu conexión a internet.');
       return;
     }
     const base = (res.remoteUrl ?? '').replace(/\/+$/, '');
@@ -437,15 +430,6 @@ revokeBtn.addEventListener('click', async () => {
   cloudCode.classList.add('hidden');
   cloudIdle.classList.remove('hidden');
   refreshCloudStatus();
-});
-saveCloudBtn.addEventListener('click', async () => {
-  await chrome.runtime.sendMessage({
-    type: 'popup:setCloudConfig',
-    config: { mode: modeSelect.value, relayUrl: relayUrlInput.value, remoteUrl: remoteUrlInput.value }
-  });
-  cloudCode.classList.add('hidden');
-  cloudIdle.classList.remove('hidden');
-  loadPhonePanel();
 });
 
 refreshSnapshot();

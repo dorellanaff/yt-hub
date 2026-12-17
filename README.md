@@ -50,7 +50,7 @@ npm run build
 
 - Chrome / Edge / Brave: cargar `packages/extension/dist` (Modo desarrollador → Cargar descomprimida).
 - Firefox: cargar `packages/extension/dist-firefox` desde `about:debugging` → "Cargar complemento temporal" (build Manifest V2 con página de fondo persistente; sin probar aún en Firefox real).
-- Las URLs también se pueden cambiar en el popup → pestaña **iPhone QR** → *Avanzado*.
+- Las URLs del relay y la PWA quedan fijadas en el build (`RELAY_URL` / `REMOTE_URL`).
 
 ### 4. Emparejar
 
@@ -62,7 +62,7 @@ Desarrollo local del relay: `npm run dev --workspace=@yt-hub/relay` (puerto 8787
 
 ## Modo red local (legado)
 
-El servidor puente local sigue funcionando sin nube (elige *Servidor local* en Avanzado del popup y construye la PWA sin `RELAY_URL`).
+El servidor puente local (`npm start`) sigue en el repo, pero la extensión ya no ofrece cambiar de modo desde el popup: siempre usa el relay configurado en el build.
 
 ## Cómo usar (red local)
 
