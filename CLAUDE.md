@@ -1,0 +1,78 @@
+# YT Hub — contexto del proyecto
+
+> Este archivo y `GEMINI.md` deben tener **exactamente el mismo contenido**. Si editas uno, replica el cambio en el otro en el mismo paso (ver regla global de sincronización).
+
+## Qué es
+
+Monorepo que controla **YouTube / YouTube Music** desde una extensión de navegador y desde una PWA (iPhone u otro navegador), **desde cualquier lugar**, sin hosting propio y gratis. Emparejamiento por código corto de un solo uso.
+
+```
+Extensión (Chrome/Edge/Brave/Opera, Firefox experimental) ─wss─► Relay (Cloudflare Worker + Durable Object) ◄─wss─ PWA (Vercel)
+```
+
+## Despliegue actual
+
+| Pieza | Dónde | URL |
+|---|---|---|
+| Relay | Cloudflare Workers (cuenta personal) | `https://yt-hub-relay.yt-hub.workers.dev` (`/health` → `{"ok":true}`) |
+| PWA | Vercel, proyecto `yt-hub` (team `daniel-orellanas-projects`), auto-deploy desde `main` | `https://yt-hub-navy.vercel.app` |
+| Página de instalación de la extensión | misma PWA | `/extension.html` (zips Chrome y Firefox) |
+| Repo | GitHub personal `dorellanaff/yt-hub` (privado) | remoto SSH `git@github-dorellanaff:dorellanaff/yt-hub.git` |
+
+Variables en Vercel: `RELAY_URL` (Production/Preview/Development). El build de la extensión usa `RELAY_URL` y `REMOTE_URL` (fallback `VERCEL_PROJECT_PRODUCTION_URL`).
+
+## Estructura (`packages/`)
+
+- `shared`: tipos y protocolo (WebSocket local + protocolo del relay: alfabeto del código, TTL, close code 4001, helpers de código).
+- `relay`: Cloudflare Worker + `RoomDO` (Durable Object con SQLite, WebSocket Hibernation, un room por extensión).
+  - Rutas: `POST /api/rooms`, `POST /api/rooms/:id/code`, `POST /api/pair`, `GET /api/rooms/:id/session|status`, `POST /api/rooms/:id/revoke`, `GET /ws?room=&role=&token=`, `/health`.
+- `extension`: MV3 (Chromium) + build MV2 experimental para Firefox. Salidas `dist/` y `dist-firefox/`. Popup con pestaña "iPhone QR" (generar código, QR, desvincular todos). **No hay sección "Avanzado"**: las URLs quedan fijas en el build.
+- `remote`: PWA (esbuild). Bundle `remote.js` (NO llamarlo `app.js`: Vercel lo toma por entrypoint Node y devuelve 500). Genera `silence.wav` y los zips de la extensión en `dist/`. Páginas: `index.html`, `extension.html`, `404.html`.
+- `server`: puente local HTTP+WS (modo red local, **legado**; la extensión ya no lo usa). Sirve `404.html` con status 404.
+
+## Comandos
+
+```bash
+npm install
+npm run build        # shared + extension + remote + relay
+npm run typecheck
+npm test             # solo hay test en server
+npm run dev --workspace=@yt-hub/relay   # relay local :8787
+cd packages/relay && npx wrangler deploy
+RELAY_URL=... REMOTE_URL=... npm run build   # extensión con tus URLs
+```
+
+## Protocolo de emparejamiento
+
+- Código `XXXX-XXXX` = 4 chars de room + 4 de secreto; alfabeto `ABCDEFGHJKMNPQRSTUVWXYZ23456789`.
+- TTL 5 min, un solo uso, se quema tras 5 intentos fallidos. Tokens guardados como SHA-256. Máx. 10 dispositivos por room.
+- "Desvincular todos" cierra los remotos con WS close code **4001**; la PWA vuelve a la vista de emparejar.
+- El room se crea de forma perezosa al generar el primer código.
+- Tokens van en la query del WS (riesgo: pueden aparecer en logs).
+- Keepalive: `ping`/`pong` con `setWebSocketAutoResponse` (no despierta el DO). Extensión 20 s, PWA 25 s.
+- La extensión deduplica `ext:state` (solo cambios reales; el progreso lo interpola la PWA) para cuidar la cuota gratis.
+
+## Cuota gratis (verificada en docs de Cloudflare; re-verificar antes de depender)
+
+Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 20:1, salientes gratis, 5 GB. Workers: 100k req/día.
+
+## Trampas conocidas
+
+- **Vercel**: `vercel.json` lleva `"framework": null`. Vercel bloquea deploys cuyo autor de commit no tiene permiso: en este repo el git local usa `dorellanaff` + `14044249+dorellanaff@users.noreply.github.com` (el email global es el de trabajo; no usarlo aquí).
+- Las páginas web no pueden abrir `chrome://`; `extension.html` ofrece botón de copiar la dirección.
+- Queue del popup: `.queue-item` con `flex:0 0 auto` (si no, flex-shrink aplasta las filas).
+- Firefox: build MV2 sin probar en Firefox real.
+
+## Pendientes / sin resolver
+
+- `npm run typecheck` falla en `packages/remote` (3 errores previos): `app.ts` llama `mediaSessionBridge.enable(...)` y un callback de 2 args, pero `media-session.ts` expone `ensureEnabledOnGesture` y `onNotice(message)`. El botón de pantalla bloqueada probablemente falla en runtime.
+- Los 2 primeros commits tienen el email de trabajo en el historial (decidir si reescribir y force-push).
+- Sin probar: Firefox real, pestaña real de YouTube contra el relay desplegado, iPhone real.
+- Sin rate limit en `POST /api/rooms` (riesgo si se comparte la URL).
+
+## Reglas de trabajo (del usuario)
+
+- Idioma: español. Modo caveman (full) en respuestas; código, commits y avisos de seguridad en texto normal.
+- Cuenta GitHub personal `dorellanaff` (nunca `gh auth switch`; usar `GH_TOKEN=$(gh auth token -u dorellanaff) gh ...`). SSH: anteponer `export SSH_AUTH_SOCK=/tmp/ssh-agent-claude.sock;` y nunca pedir la passphrase.
+- Commits/PRs: sin menciones a Claude/IA ni `Co-Authored-By`; solo el cambio técnico.
+- Mantener `CLAUDE.md` y `GEMINI.md` idénticos.

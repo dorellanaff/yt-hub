@@ -1,6 +1,11 @@
 # YT Hub
 
-Controla **YouTube** y **YouTube Music** desde una extensión de Chrome y desde tu **iPhone** en tu red local (Wi-Fi o Tailscale) mediante una PWA instalable.
+Controla **YouTube** y **YouTube Music** desde cualquier lugar: una extensión de navegador y una PWA (iPhone u otro navegador) que se emparejan con un código corto de un solo uso. Sin hosting propio: relay en Cloudflare Workers (gratis) y PWA en Vercel.
+
+- **Demo / app:** https://yt-hub-navy.vercel.app
+- **Instalar la extensión:** https://yt-hub-navy.vercel.app/extension.html
+- Chrome, Edge, Brave y Opera (Manifest V3); Firefox experimental (MV2).
+- Contexto técnico para desarrolladores y agentes: [`CLAUDE.md`](CLAUDE.md) (idéntico a [`GEMINI.md`](GEMINI.md)).
 
 ## Arquitectura
 
