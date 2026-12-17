@@ -125,7 +125,7 @@ await esbuild.build({
   minify: false,
   sourcemap: true,
   define: { __RELAY_URL__: JSON.stringify(RELAY_URL) },
-  outfile: path.join(distDir, 'app.js')
+  outfile: path.join(distDir, 'remote.js')
 });
 
 for (const file of ['index.html', 'styles.css', 'manifest.webmanifest', 'icon.svg']) {

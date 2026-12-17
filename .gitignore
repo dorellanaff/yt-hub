@@ -6,3 +6,4 @@ dist/
 dist-firefox/
 .wrangler/
 .antigravitycli/
+.vercel/
