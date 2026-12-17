@@ -22,6 +22,11 @@
       code { background: #0f1118; padding: 2px 6px; border-radius: 6px; font-size: 13px; user-select: all; }
       ol { padding-left: 20px; margin: 8px 0 0; }
       a { color: #ff6b81; }
+      .steps { counter-reset: step; list-style: none; padding: 0; margin: 14px 0 0; }
+      .steps li { counter-increment: step; position: relative; padding: 0 0 12px 38px; }
+      .steps li::before { content: counter(step); position: absolute; left: 0; top: 0; width: 26px; height: 26px; border-radius: 50%; background: #272b3a; color: #f1f5f9; font-weight: 700; font-size: 13px; display: grid; place-items: center; }
+      .urlrow { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 6px; }
+      .btn.small { padding: 7px 12px; font-size: 13px; background: #272b3a; border: 0; cursor: pointer; font-family: inherit; }
     </style>
   </head>
   <body>
@@ -31,22 +36,33 @@
 
       <div class="card">
         <h2 style="margin-top: 0">Chrome · Edge · Brave · Opera</h2>
-        <p><a id="dl-chrome" class="btn" href="/yt-hub-extension-chrome.zip" download>Descargar extensión (.zip)</a></p>
-        <ol>
-          <li>Descomprime el zip en una carpeta que no vayas a borrar.</li>
-          <li>Abre <code>chrome://extensions</code> (en Edge: <code>edge://extensions</code>).</li>
-          <li>Activa <b>Modo de desarrollador</b>.</li>
-          <li>Pulsa <b>Cargar descomprimida</b> y elige la carpeta del paso 1.</li>
-          <li>Abre el popup de YT Hub → pestaña <b>iPhone QR</b> → <b>Generar código</b>.</li>
+        <ol class="steps">
+          <li>
+            <b>Descarga</b> el zip y descomprímelo en una carpeta que no vayas a borrar.
+            <div class="urlrow"><a id="dl-chrome" class="btn" href="/yt-hub-extension-chrome.zip" download>Descargar extensión (.zip)</a></div>
+          </li>
+          <li>
+            <b>Abre la página de extensiones</b> de tu navegador. Los sitios web no pueden abrirla por ti, así que copia la dirección, pulsa <code>Ctrl</code>+<code>L</code>, pégala y presiona Enter.
+            <div class="urlrow">
+              <code id="ext-url">chrome://extensions</code>
+              <button id="copy-ext-url" class="btn small" type="button">Copiar dirección</button>
+            </div>
+          </li>
+          <li>Activa <b>Modo de desarrollador</b> (interruptor arriba a la derecha).</li>
+          <li>Pulsa <b>Cargar descomprimida</b> y elige la carpeta del paso 1 (la que contiene <code>manifest.json</code>).</li>
+          <li>Abre el popup de YT Hub → pestaña <b>iPhone QR</b> → <b>Generar código</b>, y escanéalo con tu teléfono o escríbelo en la app remota.</li>
         </ol>
-        <p class="muted">Los navegadores no permiten instalar extensiones fuera de su tienda con un solo clic, por eso hay que cargarla manualmente.</p>
+        <p class="muted">Los navegadores no permiten instalar extensiones fuera de su tienda con un solo clic; por eso hay que cargarla manualmente una vez.</p>
       </div>
 
       <div class="card">
         <h2 style="margin-top: 0">Firefox</h2>
         <p><a id="dl-firefox" class="btn secondary" href="/yt-hub-extension-firefox.zip" download>Descargar para Firefox (.zip)</a></p>
         <ol>
-          <li>Abre <code>about:debugging#/runtime/this-firefox</code>.</li>
+          <li>
+            Abre <code>about:debugging#/runtime/this-firefox</code>
+            <button id="copy-ff-url" class="btn small" type="button">Copiar dirección</button>
+          </li>
           <li>Pulsa <b>Cargar complemento temporal</b> y elige el zip (o su <code>manifest.json</code> descomprimido).</li>
         </ol>
         <p class="muted">En Firefox sin firmar, la extensión se desinstala al cerrar el navegador. Versión experimental.</p>
@@ -56,6 +72,27 @@
     </main>
 
     <script>
+      // Pick the right internal URL for the browser in use (web pages cannot open chrome:// themselves).
+      const ua = navigator.userAgent;
+      const isBrave = !!(navigator.brave && navigator.brave.isBrave);
+      const scheme = /Edg\//.test(ua) ? 'edge' : /OPR\//.test(ua) ? 'opera' : isBrave ? 'brave' : 'chrome';
+      document.getElementById('ext-url').textContent = `${scheme}://extensions`;
+
+      async function copyTo(button, text) {
+        const label = button.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+          button.textContent = '¡Copiado! Pégalo en la barra de direcciones';
+        } catch {
+          button.textContent = 'Selecciona y copia el texto manualmente';
+        }
+        setTimeout(() => { button.textContent = label; }, 2500);
+      }
+      document.getElementById('copy-ext-url').addEventListener('click', (e) =>
+        copyTo(e.currentTarget, document.getElementById('ext-url').textContent));
+      document.getElementById('copy-ff-url').addEventListener('click', (e) =>
+        copyTo(e.currentTarget, 'about:debugging#/runtime/this-firefox'));
+
       // Disable a download button when its zip is not part of this deployment.
       for (const id of ['dl-chrome', 'dl-firefox']) {
         const a = document.getElementById(id);
