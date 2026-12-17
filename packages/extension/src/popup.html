@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YT Hub</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <div class="popup">
+      <header class="header">
+        <div class="brand">
+          <img src="icons/icon48.png" alt="YT Hub" class="logo" />
+          <span class="brand-name">YT Hub</span>
+        </div>
+        <div class="nav-tabs">
+          <button id="nav-control" class="nav-btn active" type="button">Control</button>
+          <button id="nav-phone" class="nav-btn" type="button">iPhone QR</button>
+        </div>
+      </header>
+
+      <!-- Control Panel -->
+      <section id="panel-control" class="panel">
+        <div class="tab-bar">
+          <select id="tab-select" class="tab-select" aria-label="Seleccionar pestaña"></select>
+          <button id="focus-btn" class="btn-ghost" type="button" title="Ir a la pestaña">Ir</button>
+        </div>
+
+        <div id="no-player" class="empty hidden">
+          <p>No hay pestañas de YouTube o YouTube Music abiertas.</p>
+          <div class="quick-links">
+            <button id="open-ytm" class="btn-small" type="button">Abrir YT Music</button>
+            <button id="open-yt" class="btn-small" type="button">Abrir YouTube</button>
+          </div>
+        </div>
+
+        <div id="player-card" class="player-card">
+          <div class="now-playing">
+            <img id="artwork" class="artwork" src="icons/icon128.png" alt="Portada" />
+            <div class="meta">
+              <div id="track-title" class="title">—</div>
+              <div id="track-artist" class="artist">—</div>
+              <div class="like-row">
+                <button id="like-btn" class="mini-btn" type="button" title="Me gusta">👍 Me gusta</button>
+                <button id="dislike-btn" class="mini-btn" type="button" title="No me gusta">👎</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="seek-row">
+            <input id="seek-slider" class="slider" type="range" min="0" max="100" value="0" />
+            <div class="times">
+              <span id="time-current">0:00</span>
+              <span id="time-duration">0:00</span>
+            </div>
+          </div>
+
+          <div class="controls">
+            <button id="prev-btn" class="ctrl-btn" type="button" title="Anterior">⏮</button>
+            <button id="play-btn" class="ctrl-btn primary" type="button" title="Play/Pause">▶</button>
+            <button id="next-btn" class="ctrl-btn" type="button" title="Siguiente">⏭</button>
+          </div>
+
+          <div class="vol-row">
+            <button id="mute-btn" class="mini-btn" type="button" title="Silenciar">🔊</button>
+            <input id="volume-slider" class="slider" type="range" min="0" max="100" value="100" />
+            <span id="vol-pct" class="vol-pct">100%</span>
+          </div>
+
+          <div id="queue-wrap" class="queue-wrap hidden">
+            <div class="queue-title">A continuación</div>
+            <div id="queue-list" class="queue-list"></div>
+          </div>
+        </div>
+
+        <footer class="footer-status">
+          <span id="bridge-dot" class="dot offline"></span>
+          <span id="bridge-status">Puente local desconectado</span>
+        </footer>
+      </section>
+
+      <!-- Phone / remote pairing panel -->
+      <section id="panel-phone" class="panel hidden">
+        <!-- Cloud mode (default): pair through the relay with a short code -->
+        <div id="cloud-section">
+          <div id="cloud-idle" class="empty">
+            <p>Controla este navegador desde tu teléfono u otro navegador, desde cualquier red.</p>
+            <button id="gen-code-btn" class="btn-small" type="button">Generar código de emparejamiento</button>
+          </div>
+
+          <div id="cloud-code" class="pairing-ready hidden">
+            <div id="cloud-qr" class="qr-box"></div>
+            <div class="pin-box">
+              <span class="pin-label">Código (válido <span id="cloud-expiry">5:00</span>)</span>
+              <strong id="cloud-code-value" class="pin-value">----</strong>
+            </div>
+            <div id="cloud-link" class="urls-list"></div>
+            <div class="pairing-actions">
+              <button id="cloud-copy-btn" class="btn-small" type="button">Copiar enlace</button>
+              <button id="cloud-new-btn" class="btn-small" type="button">Nuevo código</button>
+            </div>
+          </div>
+
+          <p id="cloud-error" class="error-text hidden"></p>
+
+          <div id="cloud-status" class="empty hidden"></div>
+          <div class="pairing-actions">
+            <button id="revoke-btn" class="btn-small hidden" type="button">Desvincular todos los dispositivos</button>
+          </div>
+        </div>
+
+        <!-- Local bridge mode (advanced) -->
+        <div id="local-section" class="hidden">
+          <div id="pairing-loading" class="empty">Cargando información de emparejamiento…</div>
+
+          <div id="pairing-offline" class="offline-box hidden">
+            <h3>Servidor puente no detectado</h3>
+            <p>Para controlar Chrome desde tu iPhone, inicia el servidor local en tu computadora:</p>
+            <pre>npm start</pre>
+            <button id="retry-pairing" class="btn-small" type="button">Reintentar</button>
+          </div>
+
+          <div id="pairing-ready" class="pairing-ready hidden">
+            <div id="qr-container" class="qr-box"></div>
+            <div class="pin-box">
+              <span class="pin-label">PIN de emparejamiento</span>
+              <strong id="pin-value" class="pin-value">------</strong>
+            </div>
+            <div id="urls-list" class="urls-list"></div>
+            <div class="pairing-actions">
+              <button id="copy-url-btn" class="btn-small" type="button">Copiar enlace</button>
+              <button id="reset-pin-btn" class="btn-small" type="button">Regenerar PIN</button>
+            </div>
+          </div>
+
+          <div class="server-config">
+            <label for="server-url-input">URL del servidor local</label>
+            <div class="server-row">
+              <input id="server-url-input" type="text" placeholder="http://127.0.0.1:4242" />
+              <button id="save-server-btn" class="btn-small" type="button">Guardar</button>
+            </div>
+          </div>
+        </div>
+
+        <details class="server-config">
+          <summary>Avanzado</summary>
+          <label for="mode-select">Modo de conexión</label>
+          <div class="server-row">
+            <select id="mode-select" class="tab-select">
+              <option value="cloud">Nube (relay)</option>
+              <option value="local">Servidor local (misma red)</option>
+            </select>
+          </div>
+          <label for="relay-url-input">URL del relay</label>
+          <input id="relay-url-input" type="text" placeholder="https://yt-hub-relay.tu-cuenta.workers.dev" />
+          <label for="remote-url-input">URL de la app remota (PWA)</label>
+          <div class="server-row">
+            <input id="remote-url-input" type="text" placeholder="https://yt-hub.vercel.app" />
+            <button id="save-cloud-btn" class="btn-small" type="button">Guardar</button>
+          </div>
+        </details>
+      </section>
+    </div>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.yt-hub/
+.DS_Store
+dist-firefox/
+.wrangler/
+.antigravitycli/

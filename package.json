@@ -1,0 +1,24 @@
+{
+  "name": "yt-hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Chrome extension + local WebSocket bridge + iPhone PWA remote to control YouTube & YouTube Music",
+  "workspaces": [
+    "packages/shared",
+    "packages/server",
+    "packages/remote",
+    "packages/extension",
+    "packages/relay"
+  ],
+  "scripts": {
+    "build": "npm run build --workspaces --if-present",
+    "dev": "npm run dev --workspace=@yt-hub/server",
+    "start": "npm run start --workspace=@yt-hub/server",
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present"
+  },
+  "devDependencies": {
+    "esbuild": "^0.24.2",
+    "typescript": "^5.7.2"
+  }
+}

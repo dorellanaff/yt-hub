@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b0c10" />
+    <title>YT Hub Remote</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/icon-192.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <div id="ambient-bg" class="ambient-bg" aria-hidden="true"></div>
+
+    <!-- Pairing View -->
+    <main id="pair-view" class="pair-view hidden">
+      <div class="pair-card">
+        <div class="brand-row">
+          <img src="/icon.svg" alt="YT Hub" class="brand-logo" />
+          <div>
+            <h1>YT Hub Remote</h1>
+            <p class="muted">Conecta tu iPhone con Chrome</p>
+          </div>
+        </div>
+        <form id="pair-form" class="pair-form">
+          <label for="pin-input">PIN de emparejamiento (6 dígitos)</label>
+          <input
+            id="pin-input"
+            type="text"
+            inputmode="numeric"
+            pattern="[0-9]{6}"
+            maxlength="6"
+            autocomplete="one-time-code"
+            placeholder="000000"
+            required
+          />
+          <p id="pair-error" class="error-text hidden"></p>
+          <button type="submit" id="pair-submit" class="btn-primary">Conectar</button>
+        </form>
+        <p class="hint">
+          También puedes escanear el código QR desde la extensión de Chrome o desde la terminal del servidor.
+        </p>
+      </div>
+    </main>
+
+    <!-- Main Remote View -->
+    <main id="remote-view" class="remote-view hidden">
+      <header class="topbar">
+        <div id="status-pill" class="status-pill offline">
+          <span class="dot"></span>
+          <span id="status-text">Conectando…</span>
+        </div>
+
+        <div class="topbar-actions">
+          <button id="tabs-btn" class="chip-btn" type="button" title="Cambiar pestaña">
+            <span id="site-badge">Sin pestaña</span>
+            <span id="tabs-count" class="badge-count">0</span>
+          </button>
+          <button id="unpair-btn" class="icon-btn-sm" type="button" title="Desvincular">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+              <polyline points="16 17 21 12 16 7" />
+              <line x1="21" y1="12" x2="9" y2="12" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <div id="https-banner" class="https-banner hidden">
+        <div class="https-banner-text">
+          <strong>Pantalla bloqueada requiere HTTPS</strong>
+          <span>Instala el certificado una sola vez y abre la versión segura para ver la portada en iOS.</span>
+        </div>
+        <div class="https-banner-actions">
+          <a id="ca-download-link" class="banner-btn secondary" href="/ca.crt">1. Certificado</a>
+          <button id="open-https-btn" class="banner-btn primary" type="button">2. Abrir HTTPS</button>
+        </div>
+      </div>
+
+      <section id="empty-state" class="empty-state hidden">
+        <div class="empty-icon">🎵</div>
+        <h2 id="empty-title">No hay reproducción activa</h2>
+        <p id="empty-desc">
+          Abre YouTube o YouTube Music en Chrome en tu computadora para empezar a controlarlo desde aquí.
+        </p>
+      </section>
+
+      <section id="player-section" class="player-section">
+        <div class="artwork-wrap">
+          <img id="artwork" class="artwork" src="/icon.svg" alt="Portada" />
+        </div>
+
+        <div class="meta-row">
+          <div class="meta-text">
+            <h2 id="track-title" class="track-title">—</h2>
+            <p id="track-artist" class="track-artist">—</p>
+          </div>
+          <div class="like-actions">
+            <button id="dislike-btn" class="icon-btn" type="button" aria-label="No me gusta">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17" />
+              </svg>
+            </button>
+            <button id="like-btn" class="icon-btn" type="button" aria-label="Me gusta">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="progress-block">
+          <input id="seek-slider" class="range-slider" type="range" min="0" max="100" step="1" value="0" />
+          <div class="time-row">
+            <span id="time-current">0:00</span>
+            <span id="time-duration">0:00</span>
+          </div>
+        </div>
+
+        <div class="transport-row">
+          <button id="prev-btn" class="transport-btn" type="button" aria-label="Anterior">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor">
+              <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+            </svg>
+          </button>
+          <button id="play-btn" class="play-btn" type="button" aria-label="Reproducir o pausar">
+            <svg id="play-icon" viewBox="0 0 24 24" width="34" height="34" fill="currentColor">
+              <path d="M8 5v14l11-7z" />
+            </svg>
+            <svg id="pause-icon" class="hidden" viewBox="0 0 24 24" width="34" height="34" fill="currentColor">
+              <path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z" />
+            </svg>
+          </button>
+          <button id="next-btn" class="transport-btn" type="button" aria-label="Siguiente">
+            <svg viewBox="0 0 24 24" width="32" height="32" fill="currentColor">
+              <path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="volume-row">
+          <button id="mute-btn" class="icon-btn" type="button" aria-label="Silenciar">
+            <svg id="vol-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg id="mute-icon" class="hidden" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+          </button>
+          <input id="volume-slider" class="range-slider" type="range" min="0" max="100" step="1" value="100" />
+          <span id="volume-pct" class="volume-pct">100%</span>
+        </div>
+
+        <div class="bottom-bar">
+          <button id="lock-mode-btn" class="sheet-trigger lock-btn" type="button" aria-pressed="false">
+            <span class="lock-label">Pantalla bloqueada</span>
+            <span id="lock-mode-badge" class="badge-count">OFF</span>
+          </button>
+          <button id="queue-btn" class="sheet-trigger" type="button">
+            <span>Cola</span>
+            <span id="queue-count" class="badge-count">0</span>
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Slide-up Sheet: Tabs -->
+    <div id="tabs-sheet" class="sheet-backdrop hidden">
+      <div class="sheet">
+        <div class="sheet-header">
+          <h3>Pestañas de YouTube en Chrome</h3>
+          <button id="tabs-close" class="icon-btn-sm" type="button">✕</button>
+        </div>
+        <div id="tabs-list" class="sheet-list"></div>
+      </div>
+    </div>
+
+    <!-- Slide-up Sheet: Queue -->
+    <div id="queue-sheet" class="sheet-backdrop hidden">
+      <div class="sheet">
+        <div class="sheet-header">
+          <h3>Cola de reproducción</h3>
+          <button id="queue-close" class="icon-btn-sm" type="button">✕</button>
+        </div>
+        <div id="queue-list" class="sheet-list"></div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast hidden"></div>
+
+    <script type="module" src="/app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,355 @@
+import type { LikeState, PlayerState, QueueItem, RemoteCommand, SiteKind } from '@yt-hub/shared';
+
+declare global {
+  interface Window {
+    __ytHubInitialized?: boolean;
+  }
+}
+
+type LocalPlayerSnapshot = Omit<PlayerState, 'tabId'>;
+
+const SITE: SiteKind = location.hostname === 'music.youtube.com' ? 'ytmusic' : 'youtube';
+
+function getVideo(): HTMLVideoElement | null {
+  return (
+    document.querySelector<HTMLVideoElement>('video.html5-main-video') ??
+    document.querySelector<HTMLVideoElement>('video')
+  );
+}
+
+function queryFirstText(selectors: string[]): string {
+  for (const sel of selectors) {
+    const el = document.querySelector(sel);
+    const text = el?.textContent?.trim();
+    if (text) return text;
+  }
+  return '';
+}
+
+function getYouTubeVideoId(): string | null {
+  try {
+    const url = new URL(location.href);
+    return url.searchParams.get('v');
+  } catch {
+    return null;
+  }
+}
+
+function getLikeState(): LikeState {
+  if (SITE === 'ytmusic') {
+    const renderer = document.querySelector('ytmusic-player-bar ytmusic-like-button-renderer');
+    const status = renderer?.getAttribute('like-status')?.toUpperCase();
+    if (status === 'LIKE') return 'like';
+    if (status === 'DISLIKE') return 'dislike';
+
+    const likeBtn = renderer?.querySelector<HTMLButtonElement>('#button-shape-like button, .like button');
+    if (likeBtn?.getAttribute('aria-pressed') === 'true') return 'like';
+    const dislikeBtn = renderer?.querySelector<HTMLButtonElement>('#button-shape-dislike button, .dislike button');
+    if (dislikeBtn?.getAttribute('aria-pressed') === 'true') return 'dislike';
+    return 'none';
+  }
+
+  const likeBtn = document.querySelector<HTMLButtonElement>(
+    'segmented-like-dislike-button-view-model like-button-view-model button, #top-level-buttons-computed like-button-view-model button'
+  );
+  if (likeBtn?.getAttribute('aria-pressed') === 'true') return 'like';
+
+  const dislikeBtn = document.querySelector<HTMLButtonElement>(
+    'segmented-like-dislike-button-view-model dislike-button-view-model button, #top-level-buttons-computed dislike-button-view-model button'
+  );
+  if (dislikeBtn?.getAttribute('aria-pressed') === 'true') return 'dislike';
+
+  return 'none';
+}
+
+function getQueue(): QueueItem[] {
+  const items: QueueItem[] = [];
+
+  if (SITE === 'ytmusic') {
+    const nodes = document.querySelectorAll('ytmusic-player-queue #contents ytmusic-player-queue-item');
+    nodes.forEach((node, index) => {
+      if (index >= 40) return;
+      const title = node.querySelector('.song-title')?.textContent?.trim() ?? '';
+      if (!title) return;
+      const artist = node.querySelector('.byline')?.textContent?.trim() ?? '';
+      const duration = node.querySelector('.duration')?.textContent?.trim() || undefined;
+      const thumbnail = node.querySelector<HTMLImageElement>('img#img, img')?.src || undefined;
+      const isCurrent = node.hasAttribute('selected');
+      items.push({ index, title, artist, duration, thumbnail, isCurrent });
+    });
+    return items;
+  }
+
+  // Standard YouTube playlist panel when watching a playlist/mix
+  const ytNodes = document.querySelectorAll('ytd-playlist-panel-renderer #items ytd-playlist-panel-video-renderer');
+  ytNodes.forEach((node, index) => {
+    if (index >= 40) return;
+    const title = node.querySelector('#video-title')?.textContent?.trim() ?? '';
+    if (!title) return;
+    const artist = node.querySelector('#byline')?.textContent?.trim() ?? '';
+    const duration = node.querySelector('span.ytd-thumbnail-overlay-time-status-renderer')?.textContent?.trim() || undefined;
+    const thumbnail = node.querySelector<HTMLImageElement>('img')?.src || undefined;
+    const isCurrent = node.hasAttribute('selected');
+    items.push({ index, title, artist, duration, thumbnail, isCurrent });
+  });
+
+  return items;
+}
+
+function readState(): LocalPlayerSnapshot {
+  const video = getVideo();
+  const mediaMeta = navigator.mediaSession?.metadata;
+
+  let title = mediaMeta?.title?.trim() ?? '';
+  let artist = mediaMeta?.artist?.trim() ?? '';
+  let thumbnail = mediaMeta?.artwork?.at(-1)?.src;
+
+  if (SITE === 'ytmusic') {
+    if (!title) {
+      title =
+        queryFirstText(['ytmusic-player-bar .title', 'ytmusic-player-bar yt-formatted-string.title']) ||
+        document.title.replace(/\s*-\s*YouTube Music$/, '').trim();
+    }
+    if (!artist) {
+      artist = queryFirstText(['ytmusic-player-bar .byline a', 'ytmusic-player-bar .byline']);
+    }
+    if (!thumbnail) {
+      thumbnail = document.querySelector<HTMLImageElement>('ytmusic-player-bar img.image')?.src || undefined;
+    }
+  } else {
+    if (!title) {
+      title =
+        queryFirstText(['h1.ytd-watch-metadata yt-formatted-string', '#title h1 yt-formatted-string']) ||
+        document.title.replace(/\s*-\s*YouTube$/, '').trim();
+    }
+    if (!artist) {
+      artist = queryFirstText(['#owner #channel-name a', '#upload-info #channel-name a']);
+    }
+    if (!thumbnail) {
+      const videoId = getYouTubeVideoId();
+      if (videoId) {
+        thumbnail = `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`;
+      }
+    }
+  }
+
+  return {
+    site: SITE,
+    title: title || (SITE === 'ytmusic' ? 'YouTube Music' : 'YouTube'),
+    artist,
+    album: mediaMeta?.album || undefined,
+    thumbnail,
+    url: location.href,
+    isPlaying: video ? !video.paused && !video.ended : false,
+    currentTime: video && Number.isFinite(video.currentTime) ? video.currentTime : 0,
+    duration: video && Number.isFinite(video.duration) ? video.duration : 0,
+    volume: video && Number.isFinite(video.volume) ? video.volume : 1,
+    muted: video ? video.muted : false,
+    likeState: getLikeState(),
+    queue: getQueue(),
+    updatedAt: Date.now()
+  };
+}
+
+function clickFirst(selectors: string[]): boolean {
+  for (const sel of selectors) {
+    const el = document.querySelector<HTMLElement>(sel);
+    if (el) {
+      el.click();
+      return true;
+    }
+  }
+  return false;
+}
+
+async function executeCommand(cmd: RemoteCommand): Promise<{ ok: boolean; error?: string }> {
+  const video = getVideo();
+
+  switch (cmd.action) {
+    case 'play': {
+      if (!video) return { ok: false, error: 'No hay elemento de video en la pestaña' };
+      await video.play();
+      return { ok: true };
+    }
+    case 'pause': {
+      if (!video) return { ok: false, error: 'No hay elemento de video en la pestaña' };
+      video.pause();
+      return { ok: true };
+    }
+    case 'toggle': {
+      if (!video) return { ok: false, error: 'No hay elemento de video en la pestaña' };
+      if (video.paused) {
+        await video.play();
+      } else {
+        video.pause();
+      }
+      return { ok: true };
+    }
+    case 'next': {
+      const clicked =
+        SITE === 'ytmusic'
+          ? clickFirst([
+              'ytmusic-player-bar .next-button',
+              'ytmusic-player-bar tp-yt-paper-icon-button.next-button',
+              'ytmusic-player-bar [aria-label*="Next" i]',
+              'ytmusic-player-bar [aria-label*="Siguiente" i]'
+            ])
+          : clickFirst(['.ytp-next-button']);
+      return clicked ? { ok: true } : { ok: false, error: 'Botón Siguiente no disponible' };
+    }
+    case 'previous': {
+      const clicked =
+        SITE === 'ytmusic'
+          ? clickFirst([
+              'ytmusic-player-bar .previous-button',
+              'ytmusic-player-bar tp-yt-paper-icon-button.previous-button',
+              'ytmusic-player-bar [aria-label*="Previous" i]',
+              'ytmusic-player-bar [aria-label*="Anterior" i]'
+            ])
+          : clickFirst(['.ytp-prev-button']);
+      if (clicked) return { ok: true };
+      if (video) {
+        video.currentTime = 0;
+        return { ok: true };
+      }
+      return { ok: false, error: 'Botón Anterior no disponible' };
+    }
+    case 'seek': {
+      if (!video || typeof cmd.value !== 'number') return { ok: false, error: 'Seek inválido' };
+      const max = Number.isFinite(video.duration) ? video.duration : Infinity;
+      video.currentTime = Math.max(0, Math.min(max, cmd.value));
+      return { ok: true };
+    }
+    case 'setVolume': {
+      if (!video || typeof cmd.value !== 'number') return { ok: false, error: 'Volumen inválido' };
+      const vol = Math.max(0, Math.min(1, cmd.value));
+      video.volume = vol;
+      if (vol > 0 && video.muted) video.muted = false;
+      return { ok: true };
+    }
+    case 'toggleMute': {
+      if (!video) return { ok: false, error: 'No hay elemento de video en la pestaña' };
+      video.muted = !video.muted;
+      return { ok: true };
+    }
+    case 'like': {
+      const clicked =
+        SITE === 'ytmusic'
+          ? clickFirst([
+              'ytmusic-player-bar ytmusic-like-button-renderer #button-shape-like button',
+              'ytmusic-player-bar ytmusic-like-button-renderer .like button',
+              'ytmusic-player-bar ytmusic-like-button-renderer [aria-label*="Like" i]',
+              'ytmusic-player-bar ytmusic-like-button-renderer [aria-label*="Me gusta" i]'
+            ])
+          : clickFirst([
+              'segmented-like-dislike-button-view-model like-button-view-model button',
+              '#top-level-buttons-computed like-button-view-model button'
+            ]);
+      return clicked ? { ok: true } : { ok: false, error: 'Botón Me gusta no disponible' };
+    }
+    case 'dislike': {
+      const clicked =
+        SITE === 'ytmusic'
+          ? clickFirst([
+              'ytmusic-player-bar ytmusic-like-button-renderer #button-shape-dislike button',
+              'ytmusic-player-bar ytmusic-like-button-renderer .dislike button',
+              'ytmusic-player-bar ytmusic-like-button-renderer [aria-label*="Dislike" i]',
+              'ytmusic-player-bar ytmusic-like-button-renderer [aria-label*="No me gusta" i]'
+            ])
+          : clickFirst([
+              'segmented-like-dislike-button-view-model dislike-button-view-model button',
+              '#top-level-buttons-computed dislike-button-view-model button'
+            ]);
+      return clicked ? { ok: true } : { ok: false, error: 'Botón No me gusta no disponible' };
+    }
+    case 'playQueueIndex': {
+      if (typeof cmd.value !== 'number') return { ok: false, error: 'Índice inválido' };
+      if (SITE === 'ytmusic') {
+        const items = document.querySelectorAll('ytmusic-player-queue #contents ytmusic-player-queue-item');
+        const target = items[cmd.value];
+        if (!target) return { ok: false, error: 'Elemento de cola no encontrado' };
+        const playTrigger =
+          target.querySelector<HTMLElement>('ytmusic-play-button-renderer, .play-button, .song-title') ??
+          (target as HTMLElement);
+        playTrigger.click();
+        return { ok: true };
+      }
+      const ytItems = document.querySelectorAll(
+        'ytd-playlist-panel-renderer #items ytd-playlist-panel-video-renderer'
+      );
+      const ytTarget = ytItems[cmd.value];
+      const link = ytTarget?.querySelector<HTMLElement>('a#wc-endpoint');
+      if (!link) return { ok: false, error: 'Elemento de lista no encontrado' };
+      link.click();
+      return { ok: true };
+    }
+    default:
+      return { ok: false, error: `Acción no soportada: ${cmd.action}` };
+  }
+}
+
+if (!window.__ytHubInitialized) {
+  window.__ytHubInitialized = true;
+
+  let lastTimeBroadcast = 0;
+  let mutationDebounce: number | null = null;
+  let boundVideo: HTMLVideoElement | null = null;
+
+  const pushState = () => {
+    try {
+      chrome.runtime.sendMessage({ type: 'content:state', state: readState() }).catch(() => {
+        // Service worker may be waking up
+      });
+    } catch {
+      // Ignore invalidated extension context after reload
+    }
+  };
+
+  const bindVideoEvents = () => {
+    const video = getVideo();
+    if (!video || video === boundVideo) return;
+    boundVideo = video;
+
+    for (const ev of ['play', 'pause', 'ended', 'seeked', 'volumechange', 'loadedmetadata', 'durationchange']) {
+      video.addEventListener(ev, pushState);
+    }
+    video.addEventListener('timeupdate', () => {
+      const now = Date.now();
+      if (now - lastTimeBroadcast >= 900) {
+        lastTimeBroadcast = now;
+        pushState();
+      }
+    });
+  };
+
+  const observer = new MutationObserver(() => {
+    bindVideoEvents();
+    if (mutationDebounce) window.clearTimeout(mutationDebounce);
+    mutationDebounce = window.setTimeout(pushState, 250);
+  });
+
+  observer.observe(document.documentElement, { childList: true, subtree: true });
+
+  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+    if (message?.type === 'bg:getState') {
+      bindVideoEvents();
+      sendResponse({ state: readState() });
+      return true;
+    }
+    if (message?.type === 'bg:command') {
+      executeCommand(message.command as RemoteCommand)
+        .then((res) => {
+          window.setTimeout(pushState, 120);
+          sendResponse(res);
+        })
+        .catch((err) => {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        });
+      return true;
+    }
+    return false;
+  });
+
+  bindVideoEvents();
+  pushState();
+}
