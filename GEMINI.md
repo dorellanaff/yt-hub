@@ -27,7 +27,7 @@ Variables en Vercel: `RELAY_URL` (Production/Preview/Development). El build de l
 - `relay`: Cloudflare Worker + `RoomDO` (Durable Object con SQLite, WebSocket Hibernation, un room por extensión).
   - Rutas: `POST /api/rooms`, `POST /api/rooms/:id/code`, `POST /api/pair`, `GET /api/rooms/:id/session|status`, `POST /api/rooms/:id/revoke`, `GET /ws?room=&role=&token=`, `/health`.
 - `extension`: MV3 (Chromium) + build MV2 experimental para Firefox. Salidas `dist/` y `dist-firefox/`. Popup con pestaña "iPhone QR" (generar código, QR, desvincular todos). **No hay sección "Avanzado"**: las URLs quedan fijas en el build.
-- `remote`: PWA (esbuild). Bundle `remote.js` (NO llamarlo `app.js`: Vercel lo toma por entrypoint Node y devuelve 500). Genera `silence.wav` y los zips de la extensión en `dist/`. Páginas: `index.html`, `extension.html`, `404.html`.
+- `remote`: PWA nativa (esbuild; `gestures.ts`: swipe en portada = anterior/siguiente, swipe-up en barra inferior abre cola; `sw.js` cachea shell `yt-hub-shell-v1`). Bundle `remote.js` (NO llamarlo `app.js`: Vercel lo toma por entrypoint Node y devuelve 500). Genera `silence.wav` y los zips de la extensión en `dist/`. Páginas: `index.html`, `extension.html`, `404.html`.
 - `server`: puente local HTTP+WS (modo red local, **legado**; la extensión ya no lo usa). Sirve `404.html` con status 404.
 
 ## Comandos
@@ -41,6 +41,8 @@ npm run dev --workspace=@yt-hub/relay   # relay local :8787
 cd packages/relay && npx wrangler deploy
 RELAY_URL=... REMOTE_URL=... npm run build   # extensión con tus URLs
 ```
+
+- Comando `navigate` (PWA→extensión): navega dentro de la pestaña de YouTube/YT Music (evento `yt-navigate`, fallback a URL). El estado incluye `isPwa`; la extensión prefiere la pestaña instalada como PWA (`background.ts`).
 
 ## Protocolo de emparejamiento
 
