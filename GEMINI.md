@@ -65,8 +65,8 @@ Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 
 
 ## Pendientes / sin resolver
 
-- `npm run typecheck` falla en `packages/remote` (3 errores previos): `app.ts` llama `mediaSessionBridge.enable(...)` y un callback de 2 args, pero `media-session.ts` expone `ensureEnabledOnGesture` y `onNotice(message)`. El botón de pantalla bloqueada probablemente falla en runtime.
-- Los 2 primeros commits tienen el email de trabajo en el historial (decidir si reescribir y force-push).
+(Resuelto: typecheck limpio; botón pantalla bloqueada usa `ensureEnabledOnGesture` dentro del click. Email de trabajo en 2 commits viejos: el usuario dijo que no importa.)
+
 - Sin probar: Firefox real, pestaña real de YouTube contra el relay desplegado, iPhone real.
 - Sin rate limit en `POST /api/rooms` (riesgo si se comparte la URL).
 

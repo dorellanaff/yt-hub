@@ -102,13 +102,18 @@ let toastTimer: number | null = null;
 
 const mediaSessionBridge = new IOSMediaSessionBridge(
   (action, value) => sendCommand(action, value),
-  (enabled, msg) => {
-    lockModeBtn.classList.toggle('active', enabled);
-    lockModeBtn.setAttribute('aria-pressed', String(enabled));
-    lockModeBadge.textContent = enabled ? 'ON' : 'OFF';
-    if (msg) showToast(msg);
+  (msg) => {
+    refreshLockUi();
+    showToast(msg);
   }
 );
+
+function refreshLockUi(): void {
+  const enabled = mediaSessionBridge.isEnabled();
+  lockModeBtn.classList.toggle('active', enabled);
+  lockModeBtn.setAttribute('aria-pressed', String(enabled));
+  lockModeBadge.textContent = enabled ? 'ON' : 'OFF';
+}
 
 function showToast(message: string): void {
   toastEl.textContent = message;
@@ -573,6 +578,7 @@ pairForm.addEventListener('submit', async (e) => {
 
 unpairBtn.addEventListener('click', () => {
   mediaSessionBridge.disable();
+  refreshLockUi();
   clearSession();
   stopPing();
   if (ws) {
@@ -622,11 +628,17 @@ tabsSheet.addEventListener('click', (e) => {
   if (e.target === tabsSheet) tabsSheet.classList.add('hidden');
 });
 
-lockModeBtn.addEventListener('click', async () => {
+lockModeBtn.addEventListener('click', () => {
+  if (!mediaSessionBridge.isSupported()) {
+    showToast('Pantalla bloqueada requiere HTTPS y un navegador compatible');
+    return;
+  }
   if (mediaSessionBridge.isEnabled()) {
     mediaSessionBridge.disable();
+    refreshLockUi();
   } else {
-    await mediaSessionBridge.enable(latestSnapshot?.player ?? null);
+    // Must run synchronously inside the click so iOS grants the audio session.
+    mediaSessionBridge.ensureEnabledOnGesture(latestSnapshot?.player ?? null);
   }
 });
 
