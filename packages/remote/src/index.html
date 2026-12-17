@@ -6,17 +6,21 @@
       name="viewport"
       content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
     />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="YT Hub" />
     <meta name="theme-color" content="#0b0c10" />
     <title>YT Hub Remote</title>
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" href="/icon-192.png" type="image/png" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <div id="ambient-bg" class="ambient-bg" aria-hidden="true"></div>
+    <div class="ambient-vignette" aria-hidden="true"></div>
 
     <!-- Pairing View -->
     <main id="pair-view" class="pair-view hidden">
@@ -53,10 +57,10 @@
     <!-- Main Remote View -->
     <main id="remote-view" class="remote-view hidden">
       <header class="topbar">
-        <div id="status-pill" class="status-pill offline">
+        <button id="status-pill" class="status-pill offline" type="button" title="Estado de conexión">
           <span class="dot"></span>
           <span id="status-text">Conectando…</span>
-        </div>
+        </button>
 
         <div class="topbar-actions">
           <button id="tabs-btn" class="chip-btn" type="button" title="Cambiar pestaña">
@@ -70,7 +74,7 @@
               <path d="M5 21h14" />
             </svg>
           </a>
-          <button id="unpair-btn" class="icon-btn-sm" type="button" title="Desvincular">
+          <button id="unpair-btn" class="icon-btn-sm" type="button" title="Desvincular" aria-label="Desvincular">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
               <polyline points="16 17 21 12 16 7" />
@@ -100,10 +104,31 @@
       </section>
 
       <section id="player-section" class="player-section">
-        <div class="artwork-wrap">
-          <img id="artwork" class="artwork" src="/icon.svg" alt="Portada" />
+        <div id="artwork-stage" class="artwork-stage" aria-label="Desliza la portada para cambiar de canción">
+          <div id="artwork-prev-peek" class="artwork-peek artwork-peek-prev" aria-hidden="true">
+            <img id="artwork-prev-img" class="artwork-img" src="/icon.svg" alt="" draggable="false" />
+            <div class="artwork-peek-pill">
+              <span class="peek-arrow">‹</span>
+              <span id="artwork-prev-label" class="peek-label">Anterior</span>
+            </div>
+          </div>
+
+          <div id="artwork-card" class="artwork-card is-paused">
+            <img id="artwork" class="artwork-img" src="/icon.svg" alt="Portada" draggable="false" />
+            <div id="seek-feedback-left" class="seek-feedback left" aria-hidden="true">-10s</div>
+            <div id="seek-feedback-right" class="seek-feedback right" aria-hidden="true">+10s</div>
+          </div>
+
+          <div id="artwork-next-peek" class="artwork-peek artwork-peek-next" aria-hidden="true">
+            <img id="artwork-next-img" class="artwork-img" src="/icon.svg" alt="" draggable="false" />
+            <div class="artwork-peek-pill">
+              <span id="artwork-next-label" class="peek-label">Siguiente</span>
+              <span class="peek-arrow">›</span>
+            </div>
+          </div>
         </div>
 
+        <div class="player-controls">
         <div class="meta-row">
           <div class="meta-text">
             <h2 id="track-title" class="track-title">—</h2>
@@ -111,12 +136,12 @@
           </div>
           <div class="like-actions">
             <button id="dislike-btn" class="icon-btn" type="button" aria-label="No me gusta">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M10 15v4a3 3 0 0 0 3 3l4-9V2H5.72a2 2 0 0 0-2 1.7l-1.38 9a2 2 0 0 0 2 2.3zm7-13h2.67A2.31 2.31 0 0 1 22 4v7a2.31 2.31 0 0 1-2.33 2H17" />
               </svg>
             </button>
             <button id="like-btn" class="icon-btn" type="button" aria-label="Me gusta">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2">
+              <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M14 9V5a3 3 0 0 0-3-3l-4 9v11h11.28a2 2 0 0 0 2-1.7l1.38-9a2 2 0 0 0-2-2.3zM7 22H4a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2h3" />
               </svg>
             </button>
@@ -124,7 +149,7 @@
         </div>
 
         <div class="progress-block">
-          <input id="seek-slider" class="range-slider" type="range" min="0" max="100" step="1" value="0" />
+          <input id="seek-slider" class="range-slider" type="range" min="0" max="100" step="1" value="0" aria-label="Progreso de reproducción" />
           <div class="time-row">
             <span id="time-current">0:00</span>
             <span id="time-duration">0:00</span>
@@ -153,7 +178,7 @@
         </div>
 
         <div class="volume-row">
-          <button id="mute-btn" class="icon-btn" type="button" aria-label="Silenciar">
+          <button id="mute-btn" class="icon-btn icon-btn-ghost" type="button" aria-label="Silenciar">
             <svg id="vol-icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
               <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
               <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
@@ -165,11 +190,11 @@
               <line x1="17" y1="9" x2="23" y2="15" />
             </svg>
           </button>
-          <input id="volume-slider" class="range-slider" type="range" min="0" max="100" step="1" value="100" />
+          <input id="volume-slider" class="range-slider" type="range" min="0" max="100" step="1" value="100" aria-label="Volumen" />
           <span id="volume-pct" class="volume-pct">100%</span>
         </div>
 
-        <div class="bottom-bar">
+        <div id="bottom-bar" class="bottom-bar">
           <button id="lock-mode-btn" class="sheet-trigger lock-btn" type="button" aria-pressed="false">
             <span class="lock-label">Pantalla bloqueada</span>
             <span id="lock-mode-badge" class="badge-count">OFF</span>
@@ -179,15 +204,17 @@
             <span id="queue-count" class="badge-count">0</span>
           </button>
         </div>
+        </div>
       </section>
     </main>
 
     <!-- Slide-up Sheet: Tabs -->
     <div id="tabs-sheet" class="sheet-backdrop hidden">
-      <div class="sheet">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Pestañas de YouTube en Chrome">
+        <div class="sheet-grabber" aria-hidden="true"><span></span></div>
         <div class="sheet-header">
           <h3>Pestañas de YouTube en Chrome</h3>
-          <button id="tabs-close" class="icon-btn-sm" type="button">✕</button>
+          <button id="tabs-close" class="icon-btn-sm" type="button" aria-label="Cerrar">✕</button>
         </div>
         <div id="tabs-list" class="sheet-list"></div>
       </div>
@@ -195,16 +222,17 @@
 
     <!-- Slide-up Sheet: Queue -->
     <div id="queue-sheet" class="sheet-backdrop hidden">
-      <div class="sheet">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="Cola de reproducción">
+        <div class="sheet-grabber" aria-hidden="true"><span></span></div>
         <div class="sheet-header">
           <h3>Cola de reproducción</h3>
-          <button id="queue-close" class="icon-btn-sm" type="button">✕</button>
+          <button id="queue-close" class="icon-btn-sm" type="button" aria-label="Cerrar">✕</button>
         </div>
         <div id="queue-list" class="sheet-list"></div>
       </div>
     </div>
 
-    <div id="toast" class="toast hidden"></div>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
     <script type="module" src="/remote.js"></script>
   </body>

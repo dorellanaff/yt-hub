@@ -191,6 +191,7 @@ function buildExtensionPayload(): ExtensionSnapshotPayload {
   const tabs: TabSummary[] = Array.from(tabStates.values()).map((s) => ({
     tabId: s.tabId,
     site: s.site,
+    isPwa: s.isPwa,
     title: s.title,
     artist: s.artist,
     isPlaying: s.isPlaying,
@@ -283,7 +284,66 @@ async function refreshAllTabs(): Promise<void> {
   sendStateToServer();
 }
 
+async function focusWindowTab(tabId: number): Promise<void> {
+  const tab = await chrome.tabs.update(tabId, { active: true });
+  if (typeof tab.windowId === 'number') {
+    const win = await chrome.windows.get(tab.windowId);
+    const props = win.state === 'minimized' ? { state: 'normal' as const, focused: true } : { focused: true };
+    await chrome.windows.update(tab.windowId, props);
+  }
+}
+
+function findPwaTab(site: 'ytmusic' | 'youtube', preferredTabId?: number): number | null {
+  if (typeof preferredTabId === 'number') {
+    const preferred = tabStates.get(preferredTabId);
+    if (preferred && preferred.site === site && preferred.isPwa) return preferred.tabId;
+  }
+  if (activeTabId !== null) {
+    const active = tabStates.get(activeTabId);
+    if (active && active.site === site && active.isPwa) return active.tabId;
+  }
+  for (const s of tabStates.values()) {
+    if (s.site === site && s.isPwa) return s.tabId;
+  }
+  return null;
+}
+
 async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; error?: string }> {
+  if (command.action === 'navigate') {
+    if (typeof command.url !== 'string' || !command.url) {
+      return { ok: false, error: 'URL inválida' };
+    }
+    let target: URL;
+    try {
+      target = new URL(command.url);
+    } catch {
+      return { ok: false, error: 'URL inválida' };
+    }
+    const host = target.hostname.toLowerCase().replace(/^www\./, '');
+    if (target.protocol !== 'https:' || (host !== 'music.youtube.com' && host !== 'youtube.com')) {
+      return { ok: false, error: 'URL fuera de YouTube / YouTube Music' };
+    }
+    const site = host === 'music.youtube.com' ? 'ytmusic' : 'youtube';
+    let pwaTabId = findPwaTab(site, command.tabId);
+    if (pwaTabId === null) {
+      await refreshAllTabs();
+      pwaTabId = findPwaTab(site, command.tabId);
+    }
+    if (pwaTabId === null) {
+      return { ok: false, error: 'No hay ventana PWA abierta para ese sitio' };
+    }
+    try {
+      await focusWindowTab(pwaTabId);
+      const res = (await chrome.tabs.sendMessage(pwaTabId, {
+        type: 'bg:command',
+        command: { ...command, tabId: pwaTabId }
+      })) as { ok: boolean; error?: string } | undefined;
+      return res ?? { ok: false, error: 'Sin respuesta de la PWA' };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Error al navegar en la PWA' };
+    }
+  }
+
   if (command.action === 'selectTab') {
     const targetId = command.tabId ?? command.value;
     if (typeof targetId === 'number' && tabStates.has(targetId)) {
@@ -301,10 +361,7 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
   }
 
   if (command.action === 'focusTab') {
-    const tab = await chrome.tabs.update(targetTabId, { active: true });
-    if (typeof tab.windowId === 'number') {
-      await chrome.windows.update(tab.windowId, { focused: true });
-    }
+    await focusWindowTab(targetTabId);
     return { ok: true };
   }
 

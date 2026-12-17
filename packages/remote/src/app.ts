@@ -9,9 +9,11 @@ import {
   type RelayPairResponse,
   type CommandAction,
   type HubSnapshot,
+  type PlayerState,
   type RemoteToServerMessage,
   type ServerToRemoteMessage
 } from '@yt-hub/shared';
+import { BottomSheetController, CoverSwipeController, triggerHaptic } from './gestures.js';
 import { IOSMediaSessionBridge } from './media-session.js';
 
 // Injected by esbuild. Non-empty → cloud relay mode; empty → same-origin local bridge (legacy).
@@ -37,7 +39,7 @@ const pinInput = $<HTMLInputElement>('pin-input');
 const pairError = $<HTMLParagraphElement>('pair-error');
 
 const remoteView = $<HTMLElement>('remote-view');
-const statusPill = $<HTMLDivElement>('status-pill');
+const statusPill = $<HTMLButtonElement>('status-pill');
 const statusText = $<HTMLSpanElement>('status-text');
 const siteBadge = $<HTMLSpanElement>('site-badge');
 const tabsCount = $<HTMLSpanElement>('tabs-count');
@@ -51,7 +53,18 @@ const emptyTitle = $<HTMLHeadingElement>('empty-title');
 const emptyDesc = $<HTMLParagraphElement>('empty-desc');
 const playerSection = $<HTMLElement>('player-section');
 
+const artworkStage = $<HTMLDivElement>('artwork-stage');
+const artworkCard = $<HTMLDivElement>('artwork-card');
 const artwork = $<HTMLImageElement>('artwork');
+const artworkPrevPeek = $<HTMLDivElement>('artwork-prev-peek');
+const artworkPrevImg = $<HTMLImageElement>('artwork-prev-img');
+const artworkPrevLabel = $<HTMLSpanElement>('artwork-prev-label');
+const artworkNextPeek = $<HTMLDivElement>('artwork-next-peek');
+const artworkNextImg = $<HTMLImageElement>('artwork-next-img');
+const artworkNextLabel = $<HTMLSpanElement>('artwork-next-label');
+const seekFeedbackLeft = $<HTMLDivElement>('seek-feedback-left');
+const seekFeedbackRight = $<HTMLDivElement>('seek-feedback-right');
+
 const trackTitle = $<HTMLHeadingElement>('track-title');
 const trackArtist = $<HTMLParagraphElement>('track-artist');
 const likeBtn = $<HTMLButtonElement>('like-btn');
@@ -73,6 +86,7 @@ const muteIcon = $<SVGElement>('mute-icon');
 const volumeSlider = $<HTMLInputElement>('volume-slider');
 const volumePct = $<HTMLSpanElement>('volume-pct');
 
+const bottomBar = $<HTMLDivElement>('bottom-bar');
 const lockModeBtn = $<HTMLButtonElement>('lock-mode-btn');
 const lockModeBadge = $<HTMLSpanElement>('lock-mode-badge');
 const queueBtn = $<HTMLButtonElement>('queue-btn');
@@ -99,6 +113,11 @@ let isSeeking = false;
 let isAdjustingVolume = false;
 let lastVolumeSentAt = 0;
 let toastTimer: number | null = null;
+let seekFeedbackLeftTimer: number | null = null;
+let seekFeedbackRightTimer: number | null = null;
+let lastTabsKey = '__init__';
+let lastQueueKey = '__init__';
+let adjacentThumbs: { prev: string | null; next: string | null } = { prev: null, next: null };
 
 const mediaSessionBridge = new IOSMediaSessionBridge(
   (action, value) => sendCommand(action, value),
@@ -107,6 +126,76 @@ const mediaSessionBridge = new IOSMediaSessionBridge(
     showToast(msg);
   }
 );
+
+const tabsSheetCtrl = new BottomSheetController({
+  backdrop: tabsSheet,
+  closeButton: tabsClose
+});
+
+const queueSheetCtrl = new BottomSheetController({
+  backdrop: queueSheet,
+  closeButton: queueClose
+});
+
+function setSliderFill(slider: HTMLInputElement): void {
+  const min = Number(slider.min) || 0;
+  const max = Number(slider.max) || 100;
+  const val = Number(slider.value) || 0;
+  const pct = max > min ? ((val - min) / (max - min)) * 100 : 0;
+  slider.style.setProperty('--fill', `${Math.max(0, Math.min(100, pct))}%`);
+}
+
+function getEstimatedTime(player: PlayerState): number {
+  const duration = Math.max(0, player.duration || 0);
+  if (!player.isPlaying) return Math.max(0, Math.min(duration || Infinity, player.currentTime));
+  const elapsed = Math.max(0, (Date.now() - player.updatedAt) / 1000);
+  return Math.min(duration || Infinity, player.currentTime + elapsed);
+}
+
+function flashSeekFeedback(dir: 'backward' | 'forward'): void {
+  const el = dir === 'backward' ? seekFeedbackLeft : seekFeedbackRight;
+  el.classList.add('show');
+  if (dir === 'backward') {
+    if (seekFeedbackLeftTimer) window.clearTimeout(seekFeedbackLeftTimer);
+    seekFeedbackLeftTimer = window.setTimeout(() => el.classList.remove('show'), 620);
+  } else {
+    if (seekFeedbackRightTimer) window.clearTimeout(seekFeedbackRightTimer);
+    seekFeedbackRightTimer = window.setTimeout(() => el.classList.remove('show'), 620);
+  }
+}
+
+new CoverSwipeController({
+  stage: artworkStage,
+  card: artworkCard,
+  prevPeek: artworkPrevPeek,
+  nextPeek: artworkNextPeek,
+  onSwipeCommit: (dir) => {
+    mediaSessionBridge.notifyGesture();
+    const peekThumb = dir === 'left' ? adjacentThumbs.next : adjacentThumbs.prev;
+    if (peekThumb && artwork.getAttribute('src') !== peekThumb) {
+      artwork.src = peekThumb;
+      ambientBg.style.backgroundImage = `url("${peekThumb}")`;
+    }
+    sendCommand(dir === 'left' ? 'next' : 'previous');
+  },
+  onSwipeUp: () => {
+    queueSheetCtrl.open();
+  },
+  onDoubleTapSeek: (dir) => {
+    const player = latestSnapshot?.player;
+    if (!player) return;
+    mediaSessionBridge.notifyGesture();
+    const duration = Math.max(0, player.duration || 0);
+    const current = getEstimatedTime(player);
+    const delta = dir === 'backward' ? -10 : 10;
+    const target = Math.max(0, duration > 0 ? Math.min(duration, current + delta) : current + delta);
+    seekSlider.value = String(Math.floor(target));
+    setSliderFill(seekSlider);
+    timeCurrent.textContent = formatTime(target);
+    flashSeekFeedback(dir);
+    sendCommand('seek', target);
+  }
+});
 
 function refreshLockUi(): void {
   const enabled = mediaSessionBridge.isEnabled();
@@ -117,14 +206,16 @@ function refreshLockUi(): void {
 
 function showToast(message: string): void {
   toastEl.textContent = message;
-  toastEl.classList.remove('hidden');
+  toastEl.classList.add('show');
   if (toastTimer) window.clearTimeout(toastTimer);
   toastTimer = window.setTimeout(() => {
-    toastEl.classList.add('hidden');
+    toastEl.classList.remove('show');
   }, 2500);
 }
 
 function showPairView(errorMsg?: string): void {
+  tabsSheetCtrl.close();
+  queueSheetCtrl.close();
   remoteView.classList.add('hidden');
   pairView.classList.remove('hidden');
   ambientBg.style.backgroundImage = '';
@@ -159,6 +250,24 @@ function sendCommand(action: CommandAction, value?: number, tabId?: number): voi
 function setStatus(kind: 'online' | 'warn' | 'offline', label: string): void {
   statusPill.className = `status-pill ${kind}`;
   statusText.textContent = label;
+}
+
+function updateArtworkPeeks(player: PlayerState): void {
+  const queue = player.queue;
+  const currentIdx = queue.findIndex((item) => item.isCurrent);
+  const prevItem = currentIdx > 0 ? queue[currentIdx - 1] : null;
+  const nextItem = currentIdx >= 0 && currentIdx + 1 < queue.length ? queue[currentIdx + 1] : null;
+
+  adjacentThumbs = {
+    prev: prevItem?.thumbnail || null,
+    next: nextItem?.thumbnail || null
+  };
+
+  artworkPrevImg.src = prevItem?.thumbnail || '/icon.svg';
+  artworkPrevLabel.textContent = prevItem?.title || 'Anterior';
+
+  artworkNextImg.src = nextItem?.thumbnail || '/icon.svg';
+  artworkNextLabel.textContent = nextItem?.title || 'Siguiente';
 }
 
 function renderSnapshot(snapshot: HubSnapshot): void {
@@ -201,6 +310,9 @@ function renderSnapshot(snapshot: HubSnapshot): void {
     ambientBg.style.backgroundImage = player.thumbnail ? `url("${player.thumbnail}")` : '';
   }
 
+  artworkCard.classList.toggle('is-paused', !player.isPlaying);
+  updateArtworkPeeks(player);
+
   playIcon.classList.toggle('hidden', player.isPlaying);
   pauseIcon.classList.toggle('hidden', !player.isPlaying);
 
@@ -212,6 +324,7 @@ function renderSnapshot(snapshot: HubSnapshot): void {
     const current = Math.min(duration || player.currentTime, Math.max(0, player.currentTime));
     seekSlider.max = String(Math.max(1, Math.floor(duration)));
     seekSlider.value = String(Math.floor(current));
+    setSliderFill(seekSlider);
     timeCurrent.textContent = formatTime(current);
     timeDuration.textContent = formatTime(duration);
   }
@@ -219,6 +332,7 @@ function renderSnapshot(snapshot: HubSnapshot): void {
   if (!isAdjustingVolume) {
     const vol = Math.round((player.muted ? 0 : player.volume) * 100);
     volumeSlider.value = String(vol);
+    setSliderFill(volumeSlider);
     volumePct.textContent = `${vol}%`;
   }
   volIcon.classList.toggle('hidden', player.muted || player.volume === 0);
@@ -231,6 +345,10 @@ function renderSnapshot(snapshot: HubSnapshot): void {
 }
 
 function renderTabsList(snapshot: HubSnapshot): void {
+  const key = `${snapshot.activeTabId}|${snapshot.tabs.map((t) => `${t.tabId}:${t.title}:${t.isPlaying}`).join(',')}`;
+  if (key === lastTabsKey) return;
+  lastTabsKey = key;
+
   tabsList.innerHTML = '';
   if (snapshot.tabs.length === 0) {
     const empty = document.createElement('p');
@@ -269,16 +387,21 @@ function renderTabsList(snapshot: HubSnapshot): void {
 
     btn.append(img, info, meta);
     btn.addEventListener('click', () => {
+      triggerHaptic(8);
       sendCommand('selectTab', undefined, tab.tabId);
-      tabsSheet.classList.add('hidden');
+      tabsSheetCtrl.close();
     });
     tabsList.appendChild(btn);
   }
 }
 
 function renderQueueList(snapshot: HubSnapshot): void {
-  queueList.innerHTML = '';
   const queue = snapshot.player?.queue ?? [];
+  const key = queue.map((q) => `${q.index}:${q.title}:${q.isCurrent}`).join(',');
+  if (key === lastQueueKey) return;
+  lastQueueKey = key;
+
+  queueList.innerHTML = '';
   if (queue.length === 0) {
     const empty = document.createElement('p');
     empty.className = 'muted';
@@ -316,8 +439,9 @@ function renderQueueList(snapshot: HubSnapshot): void {
 
     btn.append(img, info, meta);
     btn.addEventListener('click', () => {
+      triggerHaptic(8);
       sendCommand('playQueueIndex', item.index);
-      queueSheet.classList.add('hidden');
+      queueSheetCtrl.close();
     });
     queueList.appendChild(btn);
   }
@@ -469,6 +593,10 @@ function enterRemote(): void {
 }
 
 async function bootstrap(): Promise<void> {
+  if (window.isSecureContext && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  }
+
   const params = new URLSearchParams(location.search);
 
   if (CLOUD) {
@@ -577,6 +705,7 @@ pairForm.addEventListener('submit', async (e) => {
 });
 
 unpairBtn.addEventListener('click', () => {
+  triggerHaptic(10);
   mediaSessionBridge.disable();
   refreshLockUi();
   clearSession();
@@ -589,25 +718,77 @@ unpairBtn.addEventListener('click', () => {
   showPairView();
 });
 
-playBtn.addEventListener('click', () => sendCommand('toggle'));
-prevBtn.addEventListener('click', () => sendCommand('previous'));
-nextBtn.addEventListener('click', () => sendCommand('next'));
-likeBtn.addEventListener('click', () => sendCommand('like'));
-dislikeBtn.addEventListener('click', () => sendCommand('dislike'));
-muteBtn.addEventListener('click', () => sendCommand('toggleMute'));
-
-seekSlider.addEventListener('input', () => {
-  isSeeking = true;
-  timeCurrent.textContent = formatTime(Number(seekSlider.value));
+statusPill.addEventListener('click', () => {
+  if (!currentToken) return;
+  triggerHaptic(8);
+  if (!ws || ws.readyState !== WebSocket.OPEN) {
+    connectWebSocket(currentToken);
+  } else {
+    sendMessage({ type: 'remote:requestSnapshot' });
+    showToast('Estado actualizado');
+  }
 });
 
+playBtn.addEventListener('click', () => {
+  triggerHaptic(12);
+  mediaSessionBridge.notifyGesture();
+  sendCommand('toggle');
+});
+prevBtn.addEventListener('click', () => {
+  triggerHaptic(10);
+  mediaSessionBridge.notifyGesture();
+  sendCommand('previous');
+});
+nextBtn.addEventListener('click', () => {
+  triggerHaptic(10);
+  mediaSessionBridge.notifyGesture();
+  sendCommand('next');
+});
+likeBtn.addEventListener('click', () => {
+  triggerHaptic(10);
+  sendCommand('like');
+});
+dislikeBtn.addEventListener('click', () => {
+  triggerHaptic(10);
+  sendCommand('dislike');
+});
+muteBtn.addEventListener('click', () => {
+  triggerHaptic(8);
+  sendCommand('toggleMute');
+});
+
+seekSlider.addEventListener('pointerdown', () => {
+  isSeeking = true;
+});
+seekSlider.addEventListener('pointerup', () => {
+  isSeeking = false;
+});
+seekSlider.addEventListener('pointercancel', () => {
+  isSeeking = false;
+});
+seekSlider.addEventListener('input', () => {
+  isSeeking = true;
+  setSliderFill(seekSlider);
+  timeCurrent.textContent = formatTime(Number(seekSlider.value));
+});
 seekSlider.addEventListener('change', () => {
   isSeeking = false;
+  setSliderFill(seekSlider);
   sendCommand('seek', Number(seekSlider.value));
 });
 
+volumeSlider.addEventListener('pointerdown', () => {
+  isAdjustingVolume = true;
+});
+volumeSlider.addEventListener('pointerup', () => {
+  isAdjustingVolume = false;
+});
+volumeSlider.addEventListener('pointercancel', () => {
+  isAdjustingVolume = false;
+});
 volumeSlider.addEventListener('input', () => {
   isAdjustingVolume = true;
+  setSliderFill(volumeSlider);
   const pct = Number(volumeSlider.value);
   volumePct.textContent = `${pct}%`;
   const now = Date.now();
@@ -616,19 +797,19 @@ volumeSlider.addEventListener('input', () => {
     sendCommand('setVolume', pct / 100);
   }
 });
-
 volumeSlider.addEventListener('change', () => {
   isAdjustingVolume = false;
+  setSliderFill(volumeSlider);
   sendCommand('setVolume', Number(volumeSlider.value) / 100);
 });
 
-tabsBtn.addEventListener('click', () => tabsSheet.classList.remove('hidden'));
-tabsClose.addEventListener('click', () => tabsSheet.classList.add('hidden'));
-tabsSheet.addEventListener('click', (e) => {
-  if (e.target === tabsSheet) tabsSheet.classList.add('hidden');
+tabsBtn.addEventListener('click', () => {
+  triggerHaptic(8);
+  tabsSheetCtrl.open();
 });
 
 lockModeBtn.addEventListener('click', () => {
+  triggerHaptic(10);
   if (!mediaSessionBridge.isSupported()) {
     showToast('Pantalla bloqueada requiere HTTPS y un navegador compatible');
     return;
@@ -642,10 +823,39 @@ lockModeBtn.addEventListener('click', () => {
   }
 });
 
-queueBtn.addEventListener('click', () => queueSheet.classList.remove('hidden'));
-queueClose.addEventListener('click', () => queueSheet.classList.add('hidden'));
-queueSheet.addEventListener('click', (e) => {
-  if (e.target === queueSheet) queueSheet.classList.add('hidden');
+queueBtn.addEventListener('click', () => {
+  triggerHaptic(8);
+  queueSheetCtrl.open();
+});
+
+// Swipe up from bottom bar opens Queue sheet like native player mini-bar
+let barTouchY: number | null = null;
+bottomBar.addEventListener(
+  'touchstart',
+  (e) => {
+    barTouchY = e.touches.length === 1 ? e.touches[0].clientY : null;
+  },
+  { passive: true }
+);
+bottomBar.addEventListener(
+  'touchend',
+  (e) => {
+    if (barTouchY === null || e.changedTouches.length === 0) return;
+    const dy = e.changedTouches[0].clientY - barTouchY;
+    barTouchY = null;
+    if (dy < -36) {
+      triggerHaptic(8);
+      queueSheetCtrl.open();
+    }
+  },
+  { passive: true }
+);
+
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    if (tabsSheetCtrl.isOpened()) tabsSheetCtrl.close();
+    if (queueSheetCtrl.isOpened()) queueSheetCtrl.close();
+  }
 });
 
 // Reconnect immediately if iOS suspended WebSocket while screen was locked
@@ -662,13 +872,16 @@ document.addEventListener('visibilitychange', () => {
 window.setInterval(() => {
   const player = latestSnapshot?.player;
   if (!player || !player.isPlaying || isSeeking) return;
-  const elapsed = (Date.now() - player.updatedAt) / 1000;
-  const estimated = Math.min(player.duration || Infinity, player.currentTime + Math.max(0, elapsed));
+  const estimated = getEstimatedTime(player);
   if (Number.isFinite(estimated)) {
     seekSlider.value = String(Math.floor(estimated));
+    setSliderFill(seekSlider);
     timeCurrent.textContent = formatTime(estimated);
   }
 }, 500);
+
+setSliderFill(seekSlider);
+setSliderFill(volumeSlider);
 
 if (CLOUD) {
   const label = document.querySelector<HTMLLabelElement>('label[for="pin-input"]');

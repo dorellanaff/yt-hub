@@ -14,6 +14,7 @@ export interface QueueItem {
 export interface PlayerState {
   tabId: number;
   site: SiteKind;
+  isPwa?: boolean;
   title: string;
   artist: string;
   album?: string;
@@ -32,6 +33,7 @@ export interface PlayerState {
 export interface TabSummary {
   tabId: number;
   site: SiteKind;
+  isPwa?: boolean;
   title: string;
   artist: string;
   isPlaying: boolean;
@@ -60,7 +62,8 @@ export type CommandAction =
   | 'dislike'
   | 'selectTab'
   | 'playQueueIndex'
-  | 'focusTab';
+  | 'focusTab'
+  | 'navigate';
 
 export interface RemoteCommand {
   type: 'command';
@@ -68,6 +71,7 @@ export interface RemoteCommand {
   tabId?: number;
   action: CommandAction;
   value?: number;
+  url?: string;
 }
 
 export type ExtensionSnapshotPayload = Omit<HubSnapshot, 'extensionConnected' | 'serverTime'>;

@@ -135,6 +135,7 @@ function readState(): LocalPlayerSnapshot {
 
   return {
     site: SITE,
+    isPwa: !window.matchMedia('(display-mode: browser)').matches,
     title: title || (SITE === 'ytmusic' ? 'YouTube Music' : 'YouTube'),
     artist,
     album: mediaMeta?.album || undefined,
@@ -160,6 +161,48 @@ function clickFirst(selectors: string[]): boolean {
     }
   }
   return false;
+}
+
+function normalizeHost(host: string): string {
+  return host.toLowerCase().replace(/^www\./, '');
+}
+
+function navigateInApp(target: URL): boolean {
+  if (SITE === 'ytmusic') {
+    const query = target.pathname === '/search' ? target.searchParams.get('q') : null;
+    const app = query ? document.querySelector('ytmusic-app') : null;
+    if (!app || !query) return false;
+    app.dispatchEvent(
+      new CustomEvent('yt-navigate', {
+        bubbles: true,
+        composed: true,
+        detail: { endpoint: { searchEndpoint: { query } } }
+      })
+    );
+    return true;
+  }
+
+  const query = target.pathname === '/results' ? target.searchParams.get('search_query') : null;
+  const app = query ? document.querySelector('ytd-app') : null;
+  if (!app || !query) return false;
+  app.dispatchEvent(
+    new CustomEvent('yt-navigate', {
+      bubbles: true,
+      composed: true,
+      detail: {
+        endpoint: {
+          commandMetadata: {
+            webCommandMetadata: {
+              url: '/results?search_query=' + encodeURIComponent(query),
+              webPageType: 'WEB_PAGE_TYPE_SEARCH'
+            }
+          },
+          searchEndpoint: { query }
+        }
+      }
+    })
+  );
+  return true;
 }
 
 async function executeCommand(cmd: RemoteCommand): Promise<{ ok: boolean; error?: string }> {
@@ -281,6 +324,23 @@ async function executeCommand(cmd: RemoteCommand): Promise<{ ok: boolean; error?
       const link = ytTarget?.querySelector<HTMLElement>('a#wc-endpoint');
       if (!link) return { ok: false, error: 'Elemento de lista no encontrado' };
       link.click();
+      return { ok: true };
+    }
+    case 'navigate': {
+      if (typeof cmd.url !== 'string' || !cmd.url) return { ok: false, error: 'URL inválida' };
+      let target: URL;
+      try {
+        target = new URL(cmd.url);
+      } catch {
+        return { ok: false, error: 'URL inválida' };
+      }
+      const expectedHost = SITE === 'ytmusic' ? 'music.youtube.com' : 'youtube.com';
+      if (target.protocol !== 'https:' || normalizeHost(target.hostname) !== expectedHost) {
+        return { ok: false, error: 'URL fuera del sitio permitido' };
+      }
+      if (!navigateInApp(target)) {
+        location.href = target.toString();
+      }
       return { ok: true };
     }
     default:

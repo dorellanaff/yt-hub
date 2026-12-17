@@ -87,6 +87,7 @@ function generateIconPng(size) {
 }
 
 fs.writeFileSync(path.join(distDir, 'icon-192.png'), generateIconPng(192));
+fs.writeFileSync(path.join(distDir, 'icon-512.png'), generateIconPng(512));
 
 // The local bridge serves /silence.wav dynamically; on static hosting (Vercel) we ship the file.
 // -90 dBFS alternating LSB keeps the iOS AVAudioSession active while remaining inaudible.
@@ -129,7 +130,7 @@ await esbuild.build({
   outfile: path.join(distDir, 'remote.js')
 });
 
-for (const file of ['index.html', 'extension.html', '404.html', 'styles.css', 'manifest.webmanifest', 'icon.svg']) {
+for (const file of ['index.html', 'extension.html', '404.html', 'styles.css', 'manifest.webmanifest', 'icon.svg', 'sw.js']) {
   fs.copyFileSync(path.join(srcDir, file), path.join(distDir, file));
 }
 
