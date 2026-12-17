@@ -672,7 +672,7 @@ if (CLOUD) {
     pinInput.value = norm.length > 4 ? `${norm.slice(0, 4)}-${norm.slice(4)}` : norm;
   });
   const hint = document.querySelector<HTMLParagraphElement>('.pair-card .hint');
-  if (hint) hint.textContent = 'Abre la extensión → pestaña Remoto → Generar código. También puedes escanear el QR.';
+  if (hint) hint.textContent = 'Abre la extensión → pestaña iPhone QR → Generar código. También puedes escanear el QR.';
 }
 
 bootstrap();

@@ -50,11 +50,11 @@ npm run build
 
 - Chrome / Edge / Brave: cargar `packages/extension/dist` (Modo desarrollador → Cargar descomprimida).
 - Firefox: cargar `packages/extension/dist-firefox` desde `about:debugging` → "Cargar complemento temporal" (build Manifest V2 con página de fondo persistente; sin probar aún en Firefox real).
-- Las URLs también se pueden cambiar en el popup → pestaña **Remoto** → *Avanzado*.
+- Las URLs también se pueden cambiar en el popup → pestaña **iPhone QR** → *Avanzado*.
 
 ### 4. Emparejar
 
-1. Popup de la extensión → pestaña **Remoto** → **Generar código** (válido 5 min, un solo uso, 5 intentos fallidos lo queman).
+1. Popup de la extensión → pestaña **iPhone QR** → **Generar código** (válido 5 min, un solo uso, 5 intentos fallidos lo queman).
 2. En el teléfono / otro navegador escanea el QR o abre la PWA e ingresa `XXXX-XXXX`.
 3. El dispositivo guarda un token propio y reconecta solo. **Desvincular todos** en el popup revoca todos los dispositivos al instante.
 

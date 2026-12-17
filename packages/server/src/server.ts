@@ -19,6 +19,8 @@ const MIME_TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.zip': 'application/zip',
+  '.wav': 'audio/wav',
   '.ico': 'image/x-icon'
 };
 
@@ -277,6 +279,12 @@ export async function createHubServer(options: HubServerOptions = {}): Promise<H
       }
 
       if (!fs.existsSync(targetPath) || fs.statSync(targetPath).isDirectory()) {
+        const notFoundPage = path.join(remoteDistDir, '404.html');
+        if (fs.existsSync(notFoundPage)) {
+          res.writeHead(404, { 'Content-Type': MIME_TYPES['.html'], 'Cache-Control': 'no-cache' });
+          res.end(req.method === 'HEAD' ? undefined : fs.readFileSync(notFoundPage));
+          return;
+        }
         if (path.extname(targetPath)) {
           res.writeHead(404);
           res.end('Not Found');

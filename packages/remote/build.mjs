@@ -129,7 +129,7 @@ await esbuild.build({
   outfile: path.join(distDir, 'remote.js')
 });
 
-for (const file of ['index.html', 'extension.html', 'styles.css', 'manifest.webmanifest', 'icon.svg']) {
+for (const file of ['index.html', 'extension.html', '404.html', 'styles.css', 'manifest.webmanifest', 'icon.svg']) {
   fs.copyFileSync(path.join(srcDir, file), path.join(distDir, file));
 }
 
