@@ -41,6 +41,20 @@ body {
   -webkit-touch-callout: none;
 }
 
+/* iOS standalone: html/body con height:100% dejan franja abajo; anclar al viewport completo */
+html {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  min-height: -webkit-fill-available;
+}
+
+body {
+  position: fixed;
+  inset: 0;
+  height: auto;
+}
+
 input,
 textarea {
   user-select: text;
