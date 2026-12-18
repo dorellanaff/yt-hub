@@ -3,6 +3,7 @@
   --bg: #0b0c10;
   --card: rgba(255, 255, 255, 0.07);
   --card-border: rgba(255, 255, 255, 0.11);
+  --chip: rgba(34, 36, 48, 0.9); /* flat on purpose: translucent chips showed the backdrop as a gradient */
   --glass: rgba(255, 255, 255, 0.07);
   --glass-strong: rgba(255, 255, 255, 0.12);
   --hairline: inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -242,10 +243,10 @@ a.icon-btn-sm {
   gap: 7px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(20, 22, 30, 0.45);
+  background: var(--chip);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--hairline);
+  box-shadow: none;
   border: 1px solid var(--card-border);
   color: var(--text);
   font-size: 12.5px;
@@ -301,10 +302,10 @@ a.icon-btn-sm {
   padding: 8px 12px;
   border-radius: 999px;
   border: 1px solid var(--card-border);
-  background: rgba(20, 22, 30, 0.45);
+  background: var(--chip);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--hairline);
+  box-shadow: none;
   color: var(--text);
   font-size: 12px;
   font-weight: 600;
@@ -327,14 +328,15 @@ a.icon-btn-sm {
 }
 
 .icon-btn-sm {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
   border: 1px solid var(--card-border);
-  background: rgba(20, 22, 30, 0.45);
+  background: var(--chip);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--hairline);
+  box-shadow: none;
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -579,7 +581,7 @@ a.icon-btn-sm {
   border-radius: 50%;
   border: 1px solid var(--card-border);
   background: var(--glass-strong);
-  box-shadow: var(--hairline);
+  box-shadow: none;
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -772,10 +774,10 @@ a.icon-btn-sm {
   padding: 13px 14px;
   border-radius: 18px;
   border: 1px solid var(--card-border);
-  background: rgba(20, 22, 30, 0.45);
+  background: var(--chip);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  box-shadow: var(--hairline);
+  box-shadow: none;
   color: var(--text);
   font-size: 14px;
   font-weight: 650;
@@ -1082,4 +1084,42 @@ a.icon-btn-sm {
   .sheet-trigger {
     padding: 9px 12px;
   }
+}
+
+/* Devices (paired computers) */
+.devices-count {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--grad);
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.sheet-row {
+  cursor: default;
+  gap: 8px;
+}
+
+.sheet-row-main {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.sheet > .btn-primary {
+  flex-shrink: 0;
 }

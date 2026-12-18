@@ -485,3 +485,7 @@ details.server-config > input {
   font-size: 11px;
   color: var(--muted);
 }
+
+#revoke-btn {
+  margin-top: 10px;
+}

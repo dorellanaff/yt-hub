@@ -21,6 +21,8 @@ declare const __RELAY_URL__: string;
 const RELAY = __RELAY_URL__.replace(/\/+$/, '');
 const CLOUD = RELAY.length > 0;
 
+import { loadDevices, upsertDevice, removeDevice, renameDevice } from './devices';
+
 const TOKEN_STORAGE_KEY = 'yt_hub_token';
 const ROOM_STORAGE_KEY = 'yt_hub_room';
 const PING_INTERVAL_MS = 25_000;
@@ -44,7 +46,13 @@ const statusText = $<HTMLSpanElement>('status-text');
 const siteBadge = $<HTMLSpanElement>('site-badge');
 const tabsCount = $<HTMLSpanElement>('tabs-count');
 const tabsBtn = $<HTMLButtonElement>('tabs-btn');
-const unpairBtn = $<HTMLButtonElement>('unpair-btn');
+const devicesBtn = $<HTMLButtonElement>('devices-btn');
+const devicesCount = $<HTMLSpanElement>('devices-count');
+const devicesSheet = $<HTMLDivElement>('devices-sheet');
+const devicesClose = $<HTMLButtonElement>('devices-close');
+const devicesList = $<HTMLDivElement>('devices-list');
+const addDeviceBtn = $<HTMLButtonElement>('add-device-btn');
+const pairCancel = $<HTMLButtonElement>('pair-cancel');
 const httpsBanner = $<HTMLDivElement>('https-banner');
 const openHttpsBtn = $<HTMLButtonElement>('open-https-btn');
 
@@ -135,6 +143,11 @@ const tabsSheetCtrl = new BottomSheetController({
   closeButton: tabsClose
 });
 
+const devicesSheetCtrl = new BottomSheetController({
+  backdrop: devicesSheet,
+  closeButton: devicesClose
+});
+
 const queueSheetCtrl = new BottomSheetController({
   backdrop: queueSheet,
   closeButton: queueClose
@@ -214,6 +227,9 @@ function showToast(message: string): void {
 function showPairView(errorMsg?: string): void {
   tabsSheetCtrl.close();
   queueSheetCtrl.close();
+  devicesSheetCtrl.close();
+  // "Cancel" only makes sense while another computer is still paired and active
+  pairCancel.classList.toggle('hidden', !currentToken || loadDevices().length === 0);
   remoteView.classList.add('hidden');
   pairView.classList.remove('hidden');
   ambientBg.style.backgroundImage = '';
@@ -507,14 +523,14 @@ function connectWebSocket(token: string): void {
     stopPing();
     if (event.code === RELAY_REVOKED_CLOSE_CODE) {
       clearSession();
-      showPairView('Sesión expirada o desvinculada. Vuelve a emparejar.');
+      recoverAfterLoss('Esa computadora te desvinculó. Vuelve a emparejar.');
       return;
     }
     setStatus('offline', 'Reconectando…');
     // Upgrade refused (token revoked while offline) looks like a plain failure: ask the relay.
     if (CLOUD && event.code === 1006 && (await checkSession(token)) === 'invalid') {
       clearSession();
-      showPairView('Sesión expirada o desvinculada. Vuelve a emparejar.');
+      recoverAfterLoss('Sesión expirada o desvinculada. Vuelve a emparejar.');
       return;
     }
     reconnectTimer = window.setTimeout(() => {
@@ -548,11 +564,38 @@ function stopPing(): void {
   }
 }
 
+/** Forgets the active computer (the others stay paired). */
 function clearSession(): void {
+  removeDevice(currentRoom ?? 'local');
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(ROOM_STORAGE_KEY);
   currentToken = null;
   currentRoom = null;
+}
+
+/** After losing the active computer: jump to another paired one, or ask to pair. */
+function recoverAfterLoss(message: string): void {
+  const next = loadDevices()[0];
+  if (next) {
+    activateDevice(next.id);
+    showToast(message);
+  } else {
+    showPairView(message);
+  }
+}
+
+function activateDevice(id: string): void {
+  const device = loadDevices().find((d) => d.id === id);
+  if (!device) return;
+  saveSession(device.token, id === 'local' ? null : id);
+  latestSnapshot = null;
+  lastTabsKey = '__init__';
+  lastQueueKey = '__init__';
+  playerSection.classList.add('hidden');
+  emptyState.classList.remove('hidden');
+  emptyTitle.textContent = 'Conectando…';
+  emptyDesc.textContent = device.name;
+  enterRemote();
 }
 
 function saveSession(token: string, room: string | null): void {
@@ -561,6 +604,8 @@ function saveSession(token: string, room: string | null): void {
   else localStorage.removeItem(ROOM_STORAGE_KEY);
   currentToken = token;
   currentRoom = room;
+  upsertDevice(room ?? 'local', token);
+  refreshDevicesUi();
 }
 
 /** 'invalid' only when the server explicitly rejects the token; network errors are 'unknown'. */
@@ -621,6 +666,7 @@ async function bootstrap(): Promise<void> {
 
     const savedToken = localStorage.getItem(TOKEN_STORAGE_KEY);
     const savedRoom = localStorage.getItem(ROOM_STORAGE_KEY);
+    if (savedToken && savedRoom) upsertDevice(savedRoom, savedToken); // migrate single-device installs
     if (savedToken && savedRoom) {
       currentToken = savedToken;
       currentRoom = savedRoom;
@@ -630,6 +676,11 @@ async function bootstrap(): Promise<void> {
         return;
       }
       clearSession();
+      const next = loadDevices()[0];
+      if (next) {
+        activateDevice(next.id);
+        return;
+      }
     }
     showPairView();
     return;
@@ -711,18 +762,100 @@ pairForm.addEventListener('submit', async (e) => {
   }
 });
 
-unpairBtn.addEventListener('click', () => {
-  triggerHaptic(10);
-  mediaSessionBridge.disable();
-  clearSession();
-  stopPing();
-  if (ws) {
-    ws.onclose = null;
-    ws.close();
-    ws = null;
+function refreshDevicesUi(): void {
+  const n = loadDevices().length;
+  devicesCount.textContent = String(n);
+  devicesCount.classList.toggle('hidden', n < 2);
+}
+
+function renderDevicesList(): void {
+  devicesList.innerHTML = '';
+  const activeId = currentRoom ?? 'local';
+  for (const device of loadDevices()) {
+    const row = document.createElement('div');
+    row.className = `sheet-item sheet-row ${device.id === activeId ? 'active' : ''}`;
+
+    const main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'sheet-row-main';
+    const info = document.createElement('div');
+    info.className = 'sheet-item-info';
+    const title = document.createElement('div');
+    title.className = 'sheet-item-title';
+    title.textContent = device.name;
+    const sub = document.createElement('div');
+    sub.className = 'sheet-item-sub';
+    sub.textContent = device.id === activeId ? 'Controlando ahora' : 'Toca para controlar';
+    info.append(title, sub);
+    main.append(info);
+    main.addEventListener('click', () => {
+      triggerHaptic(10);
+      devicesSheetCtrl.close();
+      if (device.id !== activeId) activateDevice(device.id);
+    });
+
+    const rename = document.createElement('button');
+    rename.type = 'button';
+    rename.className = 'icon-btn-sm';
+    rename.setAttribute('aria-label', 'Renombrar');
+    rename.textContent = '✎';
+    rename.addEventListener('click', () => {
+      const name = window.prompt('Nombre de la computadora', device.name);
+      if (name) {
+        renameDevice(device.id, name);
+        renderDevicesList();
+      }
+    });
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'icon-btn-sm';
+    remove.setAttribute('aria-label', 'Quitar');
+    remove.textContent = '✕';
+    remove.addEventListener('click', () => {
+      if (!window.confirm(`¿Quitar "${device.name}" de este teléfono?`)) return;
+      triggerHaptic(10);
+      if (device.id === activeId) {
+        stopPing();
+        if (ws) {
+          ws.onclose = null;
+          ws.close();
+          ws = null;
+        }
+        clearSession();
+        devicesSheetCtrl.close();
+        recoverAfterLoss('Computadora quitada');
+      } else {
+        removeDevice(device.id);
+        refreshDevicesUi();
+        renderDevicesList();
+      }
+    });
+
+    row.append(main, rename, remove);
+    devicesList.appendChild(row);
   }
+}
+
+devicesBtn.addEventListener('click', () => {
+  triggerHaptic(8);
+  renderDevicesList();
+  devicesSheetCtrl.open();
+});
+
+addDeviceBtn.addEventListener('click', () => {
+  triggerHaptic(10);
+  devicesSheetCtrl.close();
   showPairView();
 });
+
+pairCancel.addEventListener('click', () => {
+  triggerHaptic(8);
+  pairView.classList.add('hidden');
+  remoteView.classList.remove('hidden');
+});
+
+refreshDevicesUi();
 
 statusPill.addEventListener('click', () => {
   if (!currentToken) return;
