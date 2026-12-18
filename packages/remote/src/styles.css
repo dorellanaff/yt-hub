@@ -41,7 +41,7 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* PWA iOS: edge-to-edge (viewport-fit=cover + black-translucent); altura dinámica estándar */
+/* PWA iOS: sin viewport-fit=cover; barra de estado opaca y altura dinámica estándar */
 html {
   background: var(--bg);
 }
@@ -67,17 +67,6 @@ textarea {
   overflow: hidden;
   z-index: 0;
   pointer-events: none;
-}
-
-.ambient::after {
-  /* escrim superior: legibilidad de hora/isla dinámica sobre el arte */
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: calc(env(safe-area-inset-top) + 24px);
-  background: linear-gradient(to bottom, rgba(11, 12, 16, 0.85), rgba(11, 12, 16, 0));
 }
 
 .ambient-bg {
