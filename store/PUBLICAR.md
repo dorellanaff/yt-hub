@@ -6,6 +6,8 @@
 3. Subir versión nueva = subir `version` en `packages/extension/src/manifest.json` (debe ser mayor que la publicada).
 4. La política de privacidad ya queda en `https://yt-hub-navy.vercel.app/privacy.html` (se despliega con la PWA; verifica que abre antes de enviar).
 
+> Textos, permisos y respuestas del formulario ya redactados en `store/FICHA.md`; capturas en `store/screenshots/`.
+
 ## Pasos
 1. Cuenta de desarrollador: https://chrome.google.com/webstore/devconsole → pago único de **5 USD**, activar verificación en 2 pasos.
 2. **Add new item** → subir el zip.
