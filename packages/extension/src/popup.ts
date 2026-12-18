@@ -55,6 +55,8 @@ const timeDuration = $<HTMLSpanElement>('time-duration');
 const prevBtn = $<HTMLButtonElement>('prev-btn');
 const playBtn = $<HTMLButtonElement>('play-btn');
 const nextBtn = $<HTMLButtonElement>('next-btn');
+const shuffleBtn = $<HTMLButtonElement>('shuffle-btn');
+const repeatBtn = $<HTMLButtonElement>('repeat-btn');
 
 const muteBtn = $<HTMLButtonElement>('mute-btn');
 const volumeSlider = $<HTMLInputElement>('volume-slider');
@@ -253,6 +255,10 @@ function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
   trackArtist.textContent = player.artist || (player.site === 'ytmusic' ? 'YouTube Music' : 'YouTube');
   playBtn.innerHTML = player.isPlaying ? ICON_PAUSE : ICON_PLAY;
   playerCard.classList.toggle('paused', !player.isPlaying);
+  shuffleBtn.classList.toggle('active', Boolean(player.shuffleActive));
+  repeatBtn.classList.toggle('active', Boolean(player.repeatActive));
+  shuffleBtn.setAttribute('aria-pressed', String(Boolean(player.shuffleActive)));
+  repeatBtn.setAttribute('aria-pressed', String(Boolean(player.repeatActive)));
   setBackdrop(player.thumbnail || '');
 
   likeBtn.classList.toggle('active', player.likeState === 'like');
@@ -405,6 +411,16 @@ openYt.addEventListener('click', () => chrome.tabs.create({ url: 'https://www.yo
 playBtn.addEventListener('click', () => sendCommand('toggle'));
 prevBtn.addEventListener('click', () => sendCommand('previous'));
 nextBtn.addEventListener('click', () => sendCommand('next'));
+shuffleBtn.addEventListener('click', () => {
+  shuffleBtn.classList.toggle('active');
+  shuffleBtn.setAttribute('aria-pressed', String(shuffleBtn.classList.contains('active')));
+  sendCommand('toggleShuffle');
+});
+repeatBtn.addEventListener('click', () => {
+  repeatBtn.classList.toggle('active');
+  repeatBtn.setAttribute('aria-pressed', String(repeatBtn.classList.contains('active')));
+  sendCommand('toggleRepeat');
+});
 likeBtn.addEventListener('click', () => sendCommand('like'));
 dislikeBtn.addEventListener('click', () => sendCommand('dislike'));
 muteBtn.addEventListener('click', () => sendCommand('toggleMute'));

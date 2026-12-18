@@ -26,6 +26,8 @@ export interface PlayerState {
   volume: number; // 0..1
   muted: boolean;
   likeState: LikeState;
+  shuffleActive?: boolean;
+  repeatActive?: boolean;
   queue: QueueItem[];
   updatedAt: number;
 }
@@ -60,6 +62,8 @@ export type CommandAction =
   | 'toggleMute'
   | 'like'
   | 'dislike'
+  | 'toggleShuffle'
+  | 'toggleRepeat'
   | 'selectTab'
   | 'playQueueIndex'
   | 'focusTab'

@@ -62,6 +62,30 @@ function getLikeState(): LikeState {
   return 'none';
 }
 
+function getModeButtonActive(kind: 'shuffle' | 'repeat'): boolean {
+  const selectors = kind === 'shuffle'
+    ? [
+        'ytmusic-player-bar .shuffle',
+        'ytmusic-player-bar [aria-label*="Shuffle" i]',
+        'ytmusic-player-bar [aria-label*="Aleatorio" i]'
+      ]
+    : [
+        'ytmusic-player-bar .repeat',
+        'ytmusic-player-bar [aria-label*="Repeat" i]',
+        'ytmusic-player-bar [aria-label*="Repetir" i]',
+        '.ytp-repeat-button'
+      ];
+  const button = document.querySelector<HTMLElement>(selectors.join(','));
+  if (!button) return false;
+  if (button.getAttribute('aria-pressed') === 'true') return true;
+  if (button.getAttribute('aria-checked') === 'true') return true;
+  if (button.classList.contains('active') || button.classList.contains('toggled')) return true;
+  const title = `${button.getAttribute('title') ?? ''} ${button.getAttribute('aria-label') ?? ''}`.toLowerCase();
+  return kind === 'repeat'
+    ? title.includes('one') || title.includes('una') || title.includes('all') || title.includes('todo')
+    : false;
+}
+
 function getQueue(): QueueItem[] {
   const items: QueueItem[] = [];
 
@@ -147,6 +171,8 @@ function readState(): LocalPlayerSnapshot {
     volume: video && Number.isFinite(video.volume) ? video.volume : 1,
     muted: video ? video.muted : false,
     likeState: getLikeState(),
+    shuffleActive: getModeButtonActive('shuffle'),
+    repeatActive: getModeButtonActive('repeat'),
     queue: getQueue(),
     updatedAt: Date.now()
   };
@@ -304,6 +330,26 @@ async function executeCommand(cmd: RemoteCommand): Promise<{ ok: boolean; error?
               '#top-level-buttons-computed dislike-button-view-model button'
             ]);
       return clicked ? { ok: true } : { ok: false, error: 'Botón No me gusta no disponible' };
+    }
+    case 'toggleShuffle': {
+      const clicked = clickFirst([
+        'ytmusic-player-bar .shuffle',
+        'ytmusic-player-bar ytmusic-shuffle-button',
+        'ytmusic-player-bar [aria-label*="Shuffle" i]',
+        'ytmusic-player-bar [aria-label*="Aleatorio" i]',
+        '.ytp-shuffle-button'
+      ]);
+      return clicked ? { ok: true } : { ok: false, error: 'Botón Aleatorio no disponible' };
+    }
+    case 'toggleRepeat': {
+      const clicked = clickFirst([
+        'ytmusic-player-bar .repeat',
+        'ytmusic-player-bar ytmusic-repeat-button',
+        'ytmusic-player-bar [aria-label*="Repeat" i]',
+        'ytmusic-player-bar [aria-label*="Repetir" i]',
+        '.ytp-repeat-button'
+      ]);
+      return clicked ? { ok: true } : { ok: false, error: 'Botón Repetir no disponible' };
     }
     case 'playQueueIndex': {
       if (typeof cmd.value !== 'number') return { ok: false, error: 'Índice inválido' };

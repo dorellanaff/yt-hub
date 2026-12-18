@@ -448,6 +448,28 @@ svg {
   height: 36px;
 }
 
+.ctrl-btn.mode-btn {
+  width: 40px;
+  height: 40px;
+  color: #c7c7d0;
+}
+
+.ctrl-btn.mode-btn svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ctrl-btn.mode-btn.active {
+  color: #fff;
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
+}
+
 .vol-row {
   display: flex;
   align-items: center;

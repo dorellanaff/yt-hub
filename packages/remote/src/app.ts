@@ -87,6 +87,8 @@ const playBtn = $<HTMLButtonElement>('play-btn');
 const playIcon = $<SVGElement>('play-icon');
 const pauseIcon = $<SVGElement>('pause-icon');
 const nextBtn = $<HTMLButtonElement>('next-btn');
+const shuffleBtn = $<HTMLButtonElement>('shuffle-btn');
+const repeatBtn = $<HTMLButtonElement>('repeat-btn');
 
 const muteBtn = $<HTMLButtonElement>('mute-btn');
 const volIcon = $<SVGElement>('vol-icon');
@@ -338,6 +340,10 @@ function renderSnapshot(snapshot: HubSnapshot): void {
 
   playIcon.classList.toggle('hidden', player.isPlaying);
   pauseIcon.classList.toggle('hidden', !player.isPlaying);
+  shuffleBtn.classList.toggle('active', Boolean(player.shuffleActive));
+  repeatBtn.classList.toggle('active', Boolean(player.repeatActive));
+  shuffleBtn.setAttribute('aria-pressed', String(Boolean(player.shuffleActive)));
+  repeatBtn.setAttribute('aria-pressed', String(Boolean(player.repeatActive)));
 
   likeBtn.classList.toggle('active', player.likeState === 'like');
   dislikeBtn.classList.toggle('active', player.likeState === 'dislike');
@@ -872,6 +878,18 @@ playBtn.addEventListener('click', () => {
   triggerHaptic(12);
   mediaSessionBridge.notifyGesture();
   sendCommand('toggle');
+});
+shuffleBtn.addEventListener('click', () => {
+  triggerHaptic(10);
+  shuffleBtn.classList.toggle('active');
+  shuffleBtn.setAttribute('aria-pressed', String(shuffleBtn.classList.contains('active')));
+  sendCommand('toggleShuffle');
+});
+repeatBtn.addEventListener('click', () => {
+  triggerHaptic(10);
+  repeatBtn.classList.toggle('active');
+  repeatBtn.setAttribute('aria-pressed', String(repeatBtn.classList.contains('active')));
+  sendCommand('toggleRepeat');
 });
 prevBtn.addEventListener('click', () => {
   triggerHaptic(10);
