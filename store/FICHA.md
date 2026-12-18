@@ -22,7 +22,7 @@ Controla YouTube y YouTube Music de tu computadora desde tu celular u otro naveg
 CÓMO FUNCIONA
 1. Instala la extensión y abre YouTube o YouTube Music.
 2. En el popup, pestaña "Dispositivos", genera un código (válido 5 minutos, un solo uso).
-3. En tu celular abre https://yt-hub-navy.vercel.app, escanea el QR o escribe el código. Listo.
+3. En tu celular abre https://yt-hub-remote.vercel.app, escanea el QR o escribe el código. Listo.
 
 QUÉ PUEDES HACER
 • Reproducir / pausar, anterior / siguiente y mover la barra de progreso.
@@ -35,7 +35,7 @@ QUÉ PUEDES HACER
 • Instálala en el teléfono como app (PWA): sin cuentas, sin anuncios, sin analítica.
 
 PRIVACIDAD
-Solo lee el estado de tus pestañas de YouTube / YouTube Music y lo retransmite cifrado a tus dispositivos emparejados. No se guarda historial ni se vende ningún dato. Política: https://yt-hub-navy.vercel.app/privacy.html
+Solo lee el estado de tus pestañas de YouTube / YouTube Music y lo retransmite cifrado a tus dispositivos emparejados. No se guarda historial ni se vende ningún dato. Política: https://yt-hub-remote.vercel.app/privacy.html
 
 YT Hub es un proyecto independiente y no está afiliado, patrocinado ni respaldado por YouTube ni Google.
 ```
@@ -47,7 +47,7 @@ Control YouTube and YouTube Music on your computer from your phone or another br
 HOW IT WORKS
 1. Install the extension and open YouTube or YouTube Music.
 2. In the popup, "Dispositivos" (Devices) tab, generate a code (valid 5 minutes, single use).
-3. On your phone open https://yt-hub-navy.vercel.app, scan the QR or type the code. Done.
+3. On your phone open https://yt-hub-remote.vercel.app, scan the QR or type the code. Done.
 
 WHAT YOU CAN DO
 • Play / pause, previous / next and seek.
@@ -60,7 +60,7 @@ WHAT YOU CAN DO
 • Install it on your phone as an app (PWA): no accounts, no ads, no analytics.
 
 PRIVACY
-It only reads the playback state of your own YouTube / YouTube Music tabs and relays it, encrypted, to your paired devices. No history is stored and nothing is sold. Policy: https://yt-hub-navy.vercel.app/privacy.html
+It only reads the playback state of your own YouTube / YouTube Music tabs and relays it, encrypted, to your paired devices. No history is stored and nothing is sold. Policy: https://yt-hub-remote.vercel.app/privacy.html
 
 YT Hub is an independent project and is not affiliated with, sponsored by or endorsed by YouTube or Google.
 ```
@@ -71,7 +71,7 @@ YT Hub is an independent project and is not affiliated with, sponsored by or end
 3. `03.png` — Varias computadoras, un solo control
 4. `04.png` — Control total, incluso con la pantalla bloqueada
 
-**Sitio web oficial / Soporte:** `https://yt-hub-navy.vercel.app` · soporte: `https://github.com/dorellanaff/yt-hub` *(el repo es privado: usa tu correo de contacto o crea un repo público solo para issues)*.
+**Sitio web oficial / Soporte:** `https://yt-hub-remote.vercel.app` · soporte: `https://github.com/dorellanaff/yt-hub` *(el repo es privado: usa tu correo de contacto o crea un repo público solo para issues)*.
 
 ## 2. Pestaña "Privacy"
 
@@ -96,14 +96,14 @@ YT Hub is an independent project and is not affiliated with, sponsored by or end
 - ☐ Todo lo demás (PII, salud, finanzas, autenticación, comunicaciones, ubicación): **no**.
 - Certificaciones (marcar las 3): no vendo datos a terceros · no los uso para fines ajenos a la función única · no los uso para determinar solvencia crediticia ni para préstamos.
 
-**Privacy policy URL:** `https://yt-hub-navy.vercel.app/privacy.html`
+**Privacy policy URL:** `https://yt-hub-remote.vercel.app/privacy.html`
 
 ## 3. Pestaña "Test instructions" (para el revisor)
 ```
 No account or login needed.
 1. Open https://music.youtube.com (or youtube.com) and play any video/song.
 2. Click the YT Hub icon > "Dispositivos" tab > "Generar código de emparejamiento". A QR and a code like ABCD-EFGH appear.
-3. On any other browser/phone open https://yt-hub-navy.vercel.app and type the code (or open the QR link).
+3. On any other browser/phone open https://yt-hub-remote.vercel.app and type the code (or open the QR link).
 4. The remote shows the current track; play/pause, next/previous, seek and volume act on the YouTube tab in the first browser.
 5. "Desvincular todos los dispositivos" in the popup disconnects the remote immediately.
 ```

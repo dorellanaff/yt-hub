@@ -2,11 +2,11 @@
   "manifest_version": 3,
   "name": "__MSG_extName__",
   "short_name": "YT Hub",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "__MSG_extDesc__",
   "default_locale": "es",
   "minimum_chrome_version": "110",
-  "homepage_url": "https://yt-hub-navy.vercel.app",
+  "homepage_url": "https://yt-hub-remote.vercel.app",
   "permissions": [
     "scripting",
     "storage",

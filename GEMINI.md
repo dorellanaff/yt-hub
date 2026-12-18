@@ -15,7 +15,7 @@ Extensión (Chrome/Edge/Brave/Opera, Firefox experimental) ─wss─► Relay (C
 | Pieza | Dónde | URL |
 |---|---|---|
 | Relay | Cloudflare Workers (cuenta personal) | `https://yt-hub-relay.yt-hub.workers.dev` (`/health` → `{"ok":true}`) |
-| PWA | Vercel, proyecto `yt-hub` (team `daniel-orellanas-projects`), auto-deploy desde `main` | `https://yt-hub-navy.vercel.app` |
+| PWA | Vercel, proyecto `yt-hub` (team `daniel-orellanas-projects`), auto-deploy desde `main` | `https://yt-hub-remote.vercel.app` |
 | Página de instalación de la extensión | misma PWA | `/extension.html` (zips Chrome y Firefox) |
 | Repo | GitHub personal `dorellanaff/yt-hub` (privado) | remoto SSH `git@github-dorellanaff:dorellanaff/yt-hub.git` |
 
@@ -79,4 +79,4 @@ Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 
 - Commits/PRs: sin menciones a Claude/IA ni `Co-Authored-By`; solo el cambio técnico.
 - Mantener `CLAUDE.md` y `GEMINI.md` idénticos.
 - Tras **cada cambio**: correr `npm run build` con `RELAY_URL`/`REMOTE_URL` (empaqueta extensión + zips + PWA con lo último; el orden de workspaces ya garantiza extensión antes que remote), commit y `git push origin main` (Vercel despliega solo desde `main`). Sin esperar a que lo pida cada vez.
-- **Cada deploy a Vercel debe dejar el zip de la extensión listo**: el build de Vercel (`vercel.json`: shared → extension → remote) reconstruye la extensión y `packages/remote/build.mjs` publica `/yt-hub-extension-chrome.zip` y `/yt-hub-extension-firefox.zip` junto con la PWA. No cambiar ese orden ni quitar el paso. Tras cada push a `main` que toque código de la extensión (`packages/extension`, `packages/shared`), verificar que el zip en vivo esté actualizado (`curl -sI https://yt-hub-navy.vercel.app/yt-hub-extension-chrome.zip` → 200) y subir `version` en `packages/extension/src/manifest.json`. Para recargar la extensión: descargar el zip desde `/extension.html`, descomprimir sobre la carpeta cargada y pulsar "recargar" en `chrome://extensions`.
+- **Cada deploy a Vercel debe dejar el zip de la extensión listo**: el build de Vercel (`vercel.json`: shared → extension → remote) reconstruye la extensión y `packages/remote/build.mjs` publica `/yt-hub-extension-chrome.zip` y `/yt-hub-extension-firefox.zip` junto con la PWA. No cambiar ese orden ni quitar el paso. Tras cada push a `main` que toque código de la extensión (`packages/extension`, `packages/shared`), verificar que el zip en vivo esté actualizado (`curl -sI https://yt-hub-remote.vercel.app/yt-hub-extension-chrome.zip` → 200) y subir `version` en `packages/extension/src/manifest.json`. Para recargar la extensión: descargar el zip desde `/extension.html`, descomprimir sobre la carpeta cargada y pulsar "recargar" en `chrome://extensions`.

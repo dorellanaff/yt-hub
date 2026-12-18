@@ -1,10 +1,10 @@
 # Publicar YT Hub en la Chrome Web Store
 
 ## Antes de subir
-1. `RELAY_URL=https://yt-hub-relay.yt-hub.workers.dev REMOTE_URL=https://yt-hub-navy.vercel.app npm run build`
+1. `RELAY_URL=https://yt-hub-relay.yt-hub.workers.dev REMOTE_URL=https://yt-hub-remote.vercel.app npm run build`
 2. Sube `packages/remote/dist/yt-hub-extension-chrome.zip` (o comprime tú el contenido de `packages/extension/dist/`; `manifest.json` debe quedar en la raíz del zip).
 3. Subir versión nueva = subir `version` en `packages/extension/src/manifest.json` (debe ser mayor que la publicada).
-4. La política de privacidad ya queda en `https://yt-hub-navy.vercel.app/privacy.html` (se despliega con la PWA; verifica que abre antes de enviar).
+4. La política de privacidad ya queda en `https://yt-hub-remote.vercel.app/privacy.html` (se despliega con la PWA; verifica que abre antes de enviar).
 
 > Textos, permisos y respuestas del formulario ya redactados en `store/FICHA.md`; capturas en `store/screenshots/`.
 
@@ -26,7 +26,7 @@
      - `alarms`: mantener viva la conexión con el relé mientras hay dispositivos emparejados (el service worker MV3 se suspende).
    - **Remote code**: No (todo el código va empaquetado).
    - **Data usage**: marcar «Website content» y «Web history/User activity» solo si el formulario lo pide para título/URL de pestañas de YouTube; declarar que **no se vende**, **no se usa para fines ajenos a la función** y **no se usa para crédito/préstamos**. Marcar las 3 certificaciones.
-   - **Privacy policy URL**: `https://yt-hub-navy.vercel.app/privacy.html`
+   - **Privacy policy URL**: `https://yt-hub-remote.vercel.app/privacy.html`
 5. Pestaña **Distribution**: público (o *Unlisted* para empezar), todas las regiones.
 6. **Submit for review**. Primera revisión: normalmente 1–3 días, a veces hasta 1–2 semanas.
 
