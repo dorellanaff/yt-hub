@@ -8,22 +8,25 @@
   </head>
   <body>
     <div class="popup">
+      <div id="bg" class="bg" aria-hidden="true"></div>
       <header class="header">
         <div class="brand">
-          <img src="icons/icon48.png" alt="YT Hub" class="logo" />
+          <img src="icons/icon48.png" alt="" class="logo" />
           <span class="brand-name">YT Hub</span>
         </div>
-        <div class="nav-tabs">
-          <button id="nav-control" class="nav-btn active" type="button">Control</button>
-          <button id="nav-phone" class="nav-btn" type="button">Dispositivos</button>
+        <div class="status-chip" title="Estado de conexión">
+          <span id="bridge-dot" class="dot offline"></span>
+          <span id="bridge-status">Sin conexión</span>
         </div>
       </header>
 
       <!-- Control Panel -->
-      <section id="panel-control" class="panel">
+      <main class="scroll"><section id="panel-control" class="panel">
         <div class="tab-bar">
           <select id="tab-select" class="tab-select" aria-label="Seleccionar pestaña"></select>
-          <button id="focus-btn" class="btn-ghost" type="button" title="Ir a la pestaña">Ir</button>
+          <button id="focus-btn" class="icon-btn" type="button" title="Ir a la pestaña" aria-label="Ir a la pestaña">
+            <svg viewBox="0 0 24 24"><path d="M14 3h7v7h-2V6.4l-8.3 8.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H7v10h10v-4h2v6H5V5z"/></svg>
+          </button>
         </div>
 
         <div id="no-player" class="empty hidden">
@@ -35,20 +38,27 @@
         </div>
 
         <div id="player-card" class="player-card">
-          <div class="now-playing">
+          <div class="artwork-wrap">
             <img id="artwork" class="artwork" src="icons/icon128.png" alt="Portada" />
+          </div>
+
+          <div class="now-playing">
             <div class="meta">
               <div id="track-title" class="title">—</div>
               <div id="track-artist" class="artist">—</div>
-              <div class="like-row">
-                <button id="like-btn" class="mini-btn" type="button" title="Me gusta">👍 Me gusta</button>
-                <button id="dislike-btn" class="mini-btn" type="button" title="No me gusta">👎</button>
-              </div>
+            </div>
+            <div class="like-row">
+              <button id="dislike-btn" class="icon-btn sm" type="button" title="No me gusta" aria-label="No me gusta">
+                <svg viewBox="0 0 24 24"><path d="M15 3H6c-.8 0-1.5.5-1.8 1.2l-3 7A2 2 0 0 0 1 12v2a2 2 0 0 0 2 2h6.3l-1 4.6v.3c0 .5.2 1 .6 1.4L9.8 23l6.6-6.6c.4-.4.6-.9.6-1.4V5c0-1.1-.9-2-2-2zm4 0v12h4V3h-4z"/></svg>
+              </button>
+              <button id="like-btn" class="icon-btn sm" type="button" title="Me gusta" aria-label="Me gusta">
+                <svg viewBox="0 0 24 24"><path d="M1 21h4V9H1v12zm22-11c0-1.1-.9-2-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L14.2 1 7.6 7.6C7.2 8 7 8.5 7 9v10c0 1.1.9 2 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7c.1-.2.2-.5.2-.8v-2z"/></svg>
+              </button>
             </div>
           </div>
 
           <div class="seek-row">
-            <input id="seek-slider" class="slider" type="range" min="0" max="100" value="0" />
+            <input id="seek-slider" class="slider" type="range" min="0" max="100" value="0" aria-label="Progreso" />
             <div class="times">
               <span id="time-current">0:00</span>
               <span id="time-duration">0:00</span>
@@ -56,14 +66,18 @@
           </div>
 
           <div class="controls">
-            <button id="prev-btn" class="ctrl-btn" type="button" title="Anterior">⏮</button>
-            <button id="play-btn" class="ctrl-btn primary" type="button" title="Play/Pause">▶</button>
-            <button id="next-btn" class="ctrl-btn" type="button" title="Siguiente">⏭</button>
+            <button id="prev-btn" class="ctrl-btn" type="button" title="Anterior" aria-label="Anterior">
+              <svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button id="play-btn" class="ctrl-btn primary" type="button" title="Play/Pausa" aria-label="Play/Pausa"></button>
+            <button id="next-btn" class="ctrl-btn" type="button" title="Siguiente" aria-label="Siguiente">
+              <svg viewBox="0 0 24 24"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
           </div>
 
           <div class="vol-row">
-            <button id="mute-btn" class="mini-btn" type="button" title="Silenciar">🔊</button>
-            <input id="volume-slider" class="slider" type="range" min="0" max="100" value="100" />
+            <button id="mute-btn" class="icon-btn sm" type="button" title="Silenciar" aria-label="Silenciar"></button>
+            <input id="volume-slider" class="slider" type="range" min="0" max="100" value="100" aria-label="Volumen" />
             <span id="vol-pct" class="vol-pct">100%</span>
           </div>
 
@@ -72,11 +86,6 @@
             <div id="queue-list" class="queue-list"></div>
           </div>
         </div>
-
-        <footer class="footer-status">
-          <span id="bridge-dot" class="dot offline"></span>
-          <span id="bridge-status">Puente local desconectado</span>
-        </footer>
       </section>
 
       <!-- Phone / remote pairing panel -->
@@ -141,7 +150,18 @@
             </div>
           </div>
         </div>
-      </section>
+      </section></main>
+
+      <nav class="bottom-nav">
+        <button id="nav-control" class="nav-btn active" type="button">
+          <svg viewBox="0 0 24 24"><path d="M12 3v10.6a4 4 0 1 0 2 3.4V7h4V3h-6z"/></svg>
+          <span>Control</span>
+        </button>
+        <button id="nav-phone" class="nav-btn" type="button">
+          <svg viewBox="0 0 24 24"><path d="M17 1H7a2 2 0 0 0-2 2v18a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V3a2 2 0 0 0-2-2zm0 18H7V5h10v14z"/></svg>
+          <span>Dispositivos</span>
+        </button>
+      </nav>
     </div>
 
     <script type="module" src="popup.js"></script>

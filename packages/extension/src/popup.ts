@@ -7,6 +7,29 @@ const $ = <T extends HTMLElement>(id: string): T => {
   return el as T;
 };
 
+const ICON_PLAY = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+const ICON_PAUSE = '<svg viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg>';
+const ICON_VOL = '<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1c2.9.9 5 3.5 5 6.7s-2.1 5.8-5 6.7v2.1c4-.9 7-4.5 7-8.8s-3-7.9-7-8.8z"/></svg>';
+const ICON_MUTE = '<svg viewBox="0 0 24 24"><path d="M16.5 12A4.5 4.5 0 0 0 14 8v2.2l2.5 2.5V12zM19 12c0 .9-.2 1.8-.5 2.6l1.5 1.500A8.8 8.8 0 0 0 21 12c0-4.300-3-7.9-7-8.8v2.100c2.900.9 5 3.5 5 6.700zM4.300 3 3 4.300 7.700 9H3v6h4l5 5v-6.700l4.300 4.300c-.7.500-1.400.9-2.300 1.100v2.100c1.400-.3 2.600-.9 3.700-1.800l2 2 1.300-1.300L4.300 3zM12 4 9.900 6.100 12 8.200V4z"/></svg>';
+
+const bgEl = document.getElementById('bg');
+let lastArt = '';
+function setBackdrop(url: string): void {
+  if (!bgEl || url === lastArt) return;
+  lastArt = url;
+  if (url) {
+    bgEl.style.setProperty('--art', `url("${url}")`);
+    bgEl.classList.add('has-art');
+  } else {
+    bgEl.classList.remove('has-art');
+  }
+}
+
+function fillSlider(el: HTMLInputElement): void {
+  const max = Number(el.max) || 100;
+  el.style.setProperty('--p', `${Math.min(100, (Number(el.value) / max) * 100)}%`);
+}
+
 const navControl = $<HTMLButtonElement>('nav-control');
 const navPhone = $<HTMLButtonElement>('nav-phone');
 const panelControl = $<HTMLElement>('panel-control');
@@ -184,16 +207,20 @@ function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
 
   bridgeDot.className = `dot ${serverConnected ? 'online' : 'offline'}`;
   const where = connectionMode === 'cloud' ? 'Relay en la nube' : 'Puente local';
-  bridgeStatus.textContent = serverConnected
-    ? `${where} conectado (listo para emparejar)`
-    : connectionMode === 'cloud'
-      ? 'Relay no conectado (genera un código en la pestaña Remoto)'
-      : 'Puente local desconectado (solo control en Chrome)';
+  bridgeStatus.textContent = serverConnected ? 'Conectado' : 'Sin conexión';
+  bridgeDot.parentElement?.setAttribute(
+    'title',
+    serverConnected
+      ? `${where} conectado`
+      : connectionMode === 'cloud'
+        ? 'Relay no conectado: genera un código en Dispositivos'
+        : 'Puente local desconectado (solo control en Chrome)'
+  );
 
   tabSelect.innerHTML = '';
   if (snapshot.tabs.length === 0) {
     const opt = document.createElement('option');
-    opt.textContent = 'Sin pestañas de YouTube abiertas';
+    opt.textContent = 'Sin pestañas abiertas';
     tabSelect.appendChild(opt);
     tabSelect.disabled = true;
     focusBtn.disabled = true;
@@ -203,7 +230,7 @@ function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
     for (const tab of snapshot.tabs) {
       const opt = document.createElement('option');
       opt.value = String(tab.tabId);
-      const prefix = tab.site === 'ytmusic' ? '[YT Music]' : '[YouTube]';
+      const prefix = tab.site === 'ytmusic' ? 'YT Music ·' : 'YouTube ·';
       const stateIcon = tab.isPlaying ? '▶ ' : '';
       opt.textContent = `${stateIcon}${prefix} ${tab.title}`;
       if (tab.tabId === snapshot.activeTabId) opt.selected = true;
@@ -224,7 +251,9 @@ function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
   artwork.src = player.thumbnail || 'icons/icon128.png';
   trackTitle.textContent = player.title || 'Sin título';
   trackArtist.textContent = player.artist || (player.site === 'ytmusic' ? 'YouTube Music' : 'YouTube');
-  playBtn.textContent = player.isPlaying ? '❚❚' : '▶';
+  playBtn.innerHTML = player.isPlaying ? ICON_PAUSE : ICON_PLAY;
+  playerCard.classList.toggle('paused', !player.isPlaying);
+  setBackdrop(player.thumbnail || '');
 
   likeBtn.classList.toggle('active', player.likeState === 'like');
   dislikeBtn.classList.toggle('active', player.likeState === 'dislike');
@@ -236,14 +265,16 @@ function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
     seekSlider.value = String(Math.floor(current));
     timeCurrent.textContent = formatTime(current);
     timeDuration.textContent = formatTime(duration);
+    fillSlider(seekSlider);
   }
 
   if (!isAdjustingVolume) {
     const pct = Math.round((player.muted ? 0 : player.volume) * 100);
     volumeSlider.value = String(pct);
     volPct.textContent = `${pct}%`;
+    fillSlider(volumeSlider);
   }
-  muteBtn.textContent = player.muted || player.volume === 0 ? '🔇' : '🔊';
+  muteBtn.innerHTML = player.muted || player.volume === 0 ? ICON_MUTE : ICON_VOL;
 
   if (player.queue.length > 0) {
     queueWrap.classList.remove('hidden');
@@ -252,7 +283,22 @@ function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
       const btn = document.createElement('button');
       btn.type = 'button';
       btn.className = `queue-item ${item.isCurrent ? 'active' : ''}`;
-      btn.textContent = `${item.isCurrent ? '▶ ' : ''}${item.title}${item.artist ? ` · ${item.artist}` : ''}`;
+      const num = document.createElement('span');
+      num.className = 'q-num';
+      num.textContent = item.isCurrent ? '▶' : String(item.index + 1);
+      const text = document.createElement('span');
+      text.className = 'q-text';
+      const qt = document.createElement('span');
+      qt.className = 'q-title';
+      qt.textContent = item.title;
+      text.appendChild(qt);
+      if (item.artist) {
+        const qa = document.createElement('span');
+        qa.className = 'q-artist';
+        qa.textContent = item.artist;
+        text.appendChild(qa);
+      }
+      btn.append(num, text);
       btn.addEventListener('click', () => sendCommand('playQueueIndex', item.index));
       queueList.appendChild(btn);
     }
@@ -366,6 +412,7 @@ muteBtn.addEventListener('click', () => sendCommand('toggleMute'));
 seekSlider.addEventListener('input', () => {
   isSeeking = true;
   timeCurrent.textContent = formatTime(Number(seekSlider.value));
+  fillSlider(seekSlider);
 });
 seekSlider.addEventListener('change', () => {
   isSeeking = false;
@@ -376,6 +423,7 @@ volumeSlider.addEventListener('input', () => {
   isAdjustingVolume = true;
   const pct = Number(volumeSlider.value);
   volPct.textContent = `${pct}%`;
+  fillSlider(volumeSlider);
   sendCommand('setVolume', pct / 100);
 });
 volumeSlider.addEventListener('change', () => {
