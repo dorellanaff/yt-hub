@@ -27,7 +27,7 @@ Variables en Vercel: `RELAY_URL` (Production/Preview/Development). El build de l
 - `relay`: Cloudflare Worker + `RoomDO` (Durable Object con SQLite, WebSocket Hibernation, un room por extensión).
   - Rutas: `POST /api/rooms`, `POST /api/rooms/:id/code`, `POST /api/pair`, `GET /api/rooms/:id/session|status`, `POST /api/rooms/:id/revoke`, `GET /ws?room=&role=&token=`, `/health`.
 - `extension`: MV3 (Chromium) + build MV2 experimental para Firefox. Salidas `dist/` y `dist-firefox/`. Popup con pestaña "Dispositivos" (generar código, QR, desvincular todos). Íconos y logo: `scripts/logo.mjs` + `scripts/make-icons.mjs` (resvg) generan los PNG versionados (`extension/src/icons`, `remote/src/icon-*.png`, `store/`); los builds solo los copian. Publicación en Web Store: `store/PUBLICAR.md` (pasos) y `store/FICHA.md` (textos, permisos, privacidad; capturas en `store/screenshots/`). **No hay sección "Avanzado"**: las URLs quedan fijas en el build.
-- `remote`: PWA nativa (esbuild; `gestures.ts`: swipe en portada = anterior/siguiente, swipe-up en barra inferior abre cola; `devices.ts`: varias computadoras emparejadas en localStorage (`yt_hub_devices`) con selector en hoja inferior, renombrar/quitar; `sw.js` cachea shell `yt-hub-shell-v14`). Bundle `remote.js` (NO llamarlo `app.js`: Vercel lo toma por entrypoint Node y devuelve 500). Genera `silence.wav` y los zips de la extensión en `dist/`. Páginas: `index.html`, `extension.html`, `privacy.html` (política para la Web Store), `404.html`. El audio silencioso de pantalla bloqueada se activa solo en el primer toque (ya no hay botón). Escáner QR en la vista de emparejar (`scan-btn`; `BarcodeDetector` si existe, si no `jsqr`; acepta URL con `?code=` o código crudo; requiere HTTPS y permiso de cámara). iOS no permite leer los botones físicos de volumen desde una web: el volumen se controla con el slider.
+- `remote`: PWA nativa (esbuild; `gestures.ts`: swipe en portada = anterior/siguiente, swipe-up en barra inferior abre cola; `devices.ts`: varias computadoras emparejadas en localStorage (`yt_hub_devices`) con selector en hoja inferior, renombrar/quitar; `sw.js` cachea shell `yt-hub-shell-v15`). Bundle `remote.js` (NO llamarlo `app.js`: Vercel lo toma por entrypoint Node y devuelve 500). Genera `silence.wav` y los zips de la extensión en `dist/`. Páginas: `index.html`, `extension.html`, `privacy.html` (política para la Web Store), `404.html`. El audio silencioso de pantalla bloqueada se activa solo en el primer toque (ya no hay botón). Escáner QR en la vista de emparejar (`scan-btn`; `BarcodeDetector` si existe, si no `jsqr`; acepta URL con `?code=` o código crudo; requiere HTTPS y permiso de cámara). iOS no permite leer los botones físicos de volumen desde una web: el volumen se controla con el slider.
 - `server`: puente local HTTP+WS (modo red local, **legado**; la extensión ya no lo usa). Sirve `404.html` con status 404.
 
 ## Comandos
@@ -42,6 +42,7 @@ cd packages/relay && npx wrangler deploy
 RELAY_URL=... REMOTE_URL=... npm run build   # extensión con tus URLs
 ```
 
+- **Búsqueda desde el teléfono**: botón "Buscar" en la barra inferior de la PWA abre una hoja con campo de texto + últimas 8 búsquedas (`localStorage` `yt_hub_search_history`). Arma la URL de resultados según el sitio de la pestaña activa (YT Music por defecto) y manda `navigate`. Los resultados se ven en la computadora (no hay lista de resultados en la PWA); `navigate` exige ventana PWA instalada abierta.
 - Comando `navigate` (PWA→extensión): navega dentro de la pestaña de YouTube/YT Music (evento `yt-navigate`, fallback a URL). El estado incluye `isPwa`; la extensión prefiere la pestaña instalada como PWA (`background.ts`).
 
 ## Protocolo de emparejamiento
@@ -69,7 +70,7 @@ Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 
   - Botones de transporte: fondo `rgba(255,255,255,.1)` (el negro `rgba(11,12,16,.72)` se veía feo sobre el arte).
   - La línea gris bajo la hora la dibuja iOS, no la app.
   - `vp-test.html` (página de prueba de viewport, 6 variantes) se eliminó tras confirmar el fix; está en el historial (commit 4bdcc64) si hace falta repetir la prueba.
-  - Cada cambio de CSS sube la caché del SW (`yt-hub-shell-vN`); versión actual v14.
+  - Cada cambio de CSS sube la caché del SW (`yt-hub-shell-vN`); versión actual v15.
   - **Historial de intentos fallidos** (commits en `main`): `7d0a3a8` html/body `position:fixed`; `4f7c89f` capas `bottom:-260px`; `4de53c8` `100lvh` + wrapper `.ambient`; `a5c1d4d` JS `--app-h = screen.height`; `05fe2d9` sin `cover` + `black` (funciona, barra opaca); `9e8b204` `cover`+`translucent` con `dvh` (volvió la franja, revertido en `8e34ea0`); `cdedcd2` fix final `100vh` standalone; `05e22bf` barra superior sólida + botones claros; `ad3803c`/`accdbf7` chips bajados (28px → 12px).
   - **Cómo probar un cambio de viewport**: desplegar una página aparte (sin manifest) con `cover`+`translucent`, instalarla en el iPhone, relanzar la app tras cada variante y leer `innerHeight` vs `screen.height` (en iPhone 16: 852; SHORT = 793). El tamaño se decide al **abrir** la app.
   - Referencia: `/home/dorellana/lab/bible-frontend` usa `statusBarStyle: default` (barra opaca, sin `cover`): sirve de fallback, no de edge-to-edge. `/home/dorellana/lab/ccg-event` no es una PWA (solo `100vh`).
@@ -87,6 +88,36 @@ Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 
 - Sin probar: Firefox real, pestaña real de YouTube contra el relay desplegado.
 - iPhone real (16, iOS 27.2): edge-to-edge con isla dinámica confirmado en captura; afinar a ojo la separación de los chips "Conectado"/"YT Music" respecto a la isla (hoy `inset-top + 12px`). Si la franja gris de abajo reaparece de forma intermitente: ver bugs de WebKit arriba o volver a la barra opaca.
 - Sin rate limit en `POST /api/rooms` (riesgo si se comparte la URL).
+
+## Ideas de mejora del player (backlog, sin implementar)
+
+Ya existen: play/pause, next/prev, seek, volumen/mute, like/dislike, shuffle, repeat, cola con salto a índice, navegar, foco de pestaña, gestos, Media Session, varias computadoras, búsqueda. Recomendación de orden: velocidad, saltar ±15 s, temporizador, letras (entran en la arquitectura actual sin tocar el relay). Cada comando nuevo = valor en `CommandAction` (`shared`) + handler en la extensión.
+
+**Fácil**
+- Velocidad de reproducción (0.75×–2×), comando `setRate`.
+- Saltar ±10/15 s (botones o doble toque en portada).
+- Temporizador de apagado (tras N min o al final de la canción).
+- Háptica al tocar botones (iOS limitado: `navigator.vibrate` no existe; feedback visual).
+- Color dinámico sacado de la portada.
+- Atajos de volumen con pasos de 5 % e indicador flotante.
+
+**Medio**
+- Letras: leer la pestaña de letras de YT Music con `selectTab` y mostrarlas sincronizadas.
+- Gestionar la cola: quitar, reordenar, "reproducir siguiente", "añadir a la cola" (comandos nuevos sobre el DOM de YT).
+- Lista de resultados de búsqueda en la PWA (hoy solo se navega la PC).
+- Agregar a playlist / guardar en biblioteca.
+- Capítulos de video (lista con saltos y marcas en la barra).
+- Calidad de video y subtítulos (on/off, idioma).
+- Historial reciente en `localStorage` con "volver a reproducir".
+- Layout compacto/mini (Live Activity no es posible en PWA).
+
+**Grande**
+- Detectar llamadas para atenuar/pausar (no hay forma desde PWA).
+- Computadora "activa" con pausa automática de las demás.
+- Audio al teléfono en vez de la PC (complejo, choca con DRM).
+- Estadísticas de escucha locales.
+- Notificación de escritorio al cambiar de canción (extensión).
+- Atajos de teclado globales con `chrome.commands`.
 
 ## Reglas de trabajo (del usuario)
 

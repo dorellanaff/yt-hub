@@ -108,6 +108,14 @@ const queueSheet = $<HTMLDivElement>('queue-sheet');
 const queueClose = $<HTMLButtonElement>('queue-close');
 const queueList = $<HTMLDivElement>('queue-list');
 
+const searchBtn = $<HTMLButtonElement>('search-btn');
+const searchSheet = $<HTMLDivElement>('search-sheet');
+const searchClose = $<HTMLButtonElement>('search-close');
+const searchTitle = $<HTMLHeadingElement>('search-title');
+const searchForm = $<HTMLFormElement>('search-form');
+const searchInput = $<HTMLInputElement>('search-input');
+const searchRecent = $<HTMLDivElement>('search-recent');
+
 const toastEl = $<HTMLDivElement>('toast');
 
 let ws: WebSocket | null = null;
@@ -153,6 +161,73 @@ const devicesSheetCtrl = new BottomSheetController({
 const queueSheetCtrl = new BottomSheetController({
   backdrop: queueSheet,
   closeButton: queueClose
+});
+
+const searchSheetCtrl = new BottomSheetController({
+  backdrop: searchSheet,
+  closeButton: searchClose
+});
+
+const SEARCH_HISTORY_KEY = 'yt_hub_search_history';
+
+function loadSearchHistory(): string[] {
+  try {
+    const raw = JSON.parse(localStorage.getItem(SEARCH_HISTORY_KEY) || '[]');
+    return Array.isArray(raw) ? raw.filter((x) => typeof x === 'string').slice(0, 8) : [];
+  } catch {
+    return [];
+  }
+}
+
+function currentSearchSite(): 'ytmusic' | 'youtube' {
+  return latestSnapshot?.player?.site === 'youtube' ? 'youtube' : 'ytmusic';
+}
+
+function renderSearchRecent(): void {
+  searchRecent.replaceChildren();
+  for (const q of loadSearchHistory()) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-recent-item';
+    btn.textContent = q;
+    btn.addEventListener('click', () => runSearch(q));
+    searchRecent.appendChild(btn);
+  }
+}
+
+function runSearch(query: string): void {
+  const q = query.trim();
+  if (!q) return;
+  const site = currentSearchSite();
+  const url =
+    site === 'ytmusic'
+      ? `https://music.youtube.com/search?q=${encodeURIComponent(q)}`
+      : `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+  sendMessage({
+    type: 'command',
+    action: 'navigate',
+    url,
+    tabId: latestSnapshot?.activeTabId ?? undefined
+  });
+  const history = [q, ...loadSearchHistory().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
+  localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(history));
+  searchInput.value = '';
+  searchInput.blur();
+  searchSheetCtrl.close();
+  showToast(`Buscando "${q}" en ${site === 'ytmusic' ? 'YT Music' : 'YouTube'}`);
+}
+
+searchBtn.addEventListener('click', () => {
+  triggerHaptic(8);
+  searchTitle.textContent = currentSearchSite() === 'ytmusic' ? 'Buscar en YT Music' : 'Buscar en YouTube';
+  renderSearchRecent();
+  searchSheetCtrl.open();
+  setTimeout(() => searchInput.focus(), 250);
+});
+
+searchForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  runSearch(searchInput.value);
 });
 
 function setSliderFill(slider: HTMLInputElement): void {
