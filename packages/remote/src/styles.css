@@ -41,18 +41,21 @@ body {
   -webkit-touch-callout: none;
 }
 
-/* iOS standalone: html/body con height:100% dejan franja abajo; anclar al viewport completo */
+/* iOS standalone: body anclado al viewport grande (incluye safe areas) */
 html {
-  position: fixed;
-  inset: 0;
-  height: auto;
-  min-height: -webkit-fill-available;
+  background: var(--bg);
+  height: 100%;
 }
 
 body {
   position: fixed;
-  inset: 0;
-  height: auto;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100vh;
+  height: 100lvh;
 }
 
 input,
@@ -65,52 +68,52 @@ textarea {
   display: none !important;
 }
 
-.ambient-bg {
+.ambient {
   position: fixed;
-  top: -140px;
-  left: -60px;
-  right: -60px;
-  bottom: -260px;
+  inset: 0;
+  overflow: hidden;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.ambient::after {
+  /* tapa sólida tras la barra de estado para que se lea la hora/batería */
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: calc(env(safe-area-inset-top) + 4px);
+  background: var(--bg);
+}
+
+.ambient-bg {
+  position: absolute;
+  inset: -80px;
   background-size: cover;
   background-position: center;
-  filter: blur(56px) saturate(1.7) brightness(0.5);
-  transform: translate3d(0, 0, 0) scale(1.12);
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
-  z-index: 0;
+  filter: blur(40px) brightness(0.5);
+  transform: scale(1.1);
   transition: background-image 0.55s ease;
-  pointer-events: none;
 }
 
 .ambient-vignette {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: -260px;
-  z-index: 0;
-  pointer-events: none;
-  background: linear-gradient(to bottom, rgba(11, 12, 16, 0.78) 0%, rgba(11, 12, 16, 0.4) 14%, rgba(11, 12, 16, 0.35) 45%, rgba(11, 12, 16, 0.7) 100%);
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgba(11, 12, 16, 0.4) 0%, rgba(11, 12, 16, 0.35) 45%, rgba(11, 12, 16, 0.7) 100%);
 }
 
 .ambient-glow {
-  position: fixed;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: -260px;
-  z-index: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(60% 30% at 15% 0%, rgba(255, 45, 85, 0.08), transparent 70%);
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(60% 30% at 15% 0%, rgba(255, 45, 85, 0.08), transparent 70%);
 }
 
 /* Pairing View */
 .pair-view {
   position: relative;
   z-index: 1;
-  height: 100%;
-  min-height: 100dvh;
+  height: 100lvh;
   overflow-y: auto;
   display: flex;
   align-items: center;
@@ -297,7 +300,7 @@ a.icon-btn-sm {
   z-index: 1;
   max-width: 460px;
   margin: 0 auto;
-  height: 100%;
+  height: 100lvh;
   overflow: hidden;
   display: flex;
   flex-direction: column;
