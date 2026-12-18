@@ -230,6 +230,9 @@ a.icon-btn-sm {
 }
 
 .topbar {
+  position: relative;
+  z-index: 2;
+  isolation: isolate;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -238,14 +241,13 @@ a.icon-btn-sm {
 }
 
 .status-pill {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 8px 14px;
   border-radius: 999px;
-  background: var(--chip);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(25, 27, 38, 0.98);
   box-shadow: none;
   border: 1px solid var(--card-border);
   color: var(--text);
@@ -296,15 +298,14 @@ a.icon-btn-sm {
 }
 
 .chip-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   padding: 8px 12px;
   border-radius: 999px;
   border: 1px solid var(--card-border);
-  background: var(--chip);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(25, 27, 38, 0.98);
   box-shadow: none;
   color: var(--text);
   font-size: 12px;
@@ -333,9 +334,7 @@ a.icon-btn-sm {
   height: 36px;
   border-radius: 50%;
   border: 1px solid var(--card-border);
-  background: var(--chip);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  background: rgba(25, 27, 38, 0.98);
   box-shadow: none;
   color: var(--text);
   display: inline-flex;
@@ -383,6 +382,8 @@ a.icon-btn-sm {
 }
 
 .player-controls {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: clamp(8px, 1.4svh, 14px);
@@ -703,17 +704,18 @@ a.icon-btn-sm {
 .transport-row {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 36px;
+  justify-content: space-between;
+  gap: 8px;
   flex-shrink: 0;
 }
 
 .transport-btn {
-  width: 56px;
-  height: 56px;
+  flex: 0 0 48px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   border: none;
-  background: transparent;
+  background: rgba(11, 12, 16, 0.72);
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -722,9 +724,17 @@ a.icon-btn-sm {
   transition: transform 0.15s var(--spring), background-color 0.2s ease;
 }
 
+.transport-btn.mode-btn {
+  flex-basis: 40px;
+  width: 40px;
+  height: 40px;
+}
+
 .play-btn {
-  width: 76px;
-  height: 76px;
+  flex: 0 0 72px;
+  width: 72px;
+  min-width: 72px;
+  height: 72px;
   border-radius: 50%;
   border: none;
   background: #ffffff;
@@ -744,7 +754,7 @@ a.icon-btn-sm {
 }
 
 .transport-btn:active {
-  background: rgba(255, 255, 255, 0.08);
+  background: rgba(30, 32, 42, 0.96);
 }
 
 .mode-btn.active {
@@ -896,6 +906,16 @@ a.icon-btn-sm {
 
 .sheet-backdrop.open .sheet {
   transform: translate3d(0, 0, 0);
+}
+
+#queue-sheet .sheet {
+  height: min(92dvh, 900px);
+  max-height: min(94dvh, 900px);
+}
+
+#queue-sheet .sheet-list {
+  flex: 1;
+  min-height: 0;
 }
 
 .sheet.is-dragging {
@@ -1074,17 +1094,20 @@ a.icon-btn-sm {
   }
 
   .transport-row {
-    gap: 24px;
+    gap: 4px;
   }
 
   .play-btn {
-    width: 56px;
-    height: 56px;
+    flex-basis: 58px;
+    width: 58px;
+    min-width: 58px;
+    height: 58px;
   }
 
   .transport-btn {
-    width: 44px;
-    height: 44px;
+    flex-basis: 40px;
+    width: 40px;
+    height: 40px;
   }
 
   .sheet-trigger {

@@ -993,6 +993,48 @@ bottomBar.addEventListener(
   { passive: true }
 );
 
+let bottomEdgeTouch: { id: number; y: number } | null = null;
+document.addEventListener(
+  'touchstart',
+  (e) => {
+    const edgeHeight = Math.max(60, Math.min(96, window.innerHeight * 0.08));
+    const target = e.target;
+    if (
+      e.touches.length !== 1 ||
+      remoteView.classList.contains('hidden') ||
+      queueSheetCtrl.isOpened() ||
+      tabsSheetCtrl.isOpened() ||
+      devicesSheetCtrl.isOpened() ||
+      (target instanceof Element && target.closest('button, input, .sheet'))
+    ) {
+      bottomEdgeTouch = null;
+      return;
+    }
+    const touch = e.touches[0];
+    bottomEdgeTouch = touch.clientY >= window.innerHeight - edgeHeight
+      ? { id: touch.identifier, y: touch.clientY }
+      : null;
+  },
+  { capture: true, passive: true }
+);
+document.addEventListener(
+  'touchend',
+  (e) => {
+    if (!bottomEdgeTouch) return;
+    const touch = Array.from(e.changedTouches).find((item) => item.identifier === bottomEdgeTouch?.id);
+    const dy = touch ? touch.clientY - bottomEdgeTouch.y : 0;
+    bottomEdgeTouch = null;
+    if (dy < -48 && !queueSheetCtrl.isOpened()) {
+      triggerHaptic(8);
+      queueSheetCtrl.open();
+    }
+  },
+  { capture: true, passive: true }
+);
+document.addEventListener('touchcancel', () => {
+  bottomEdgeTouch = null;
+}, { capture: true, passive: true });
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (tabsSheetCtrl.isOpened()) tabsSheetCtrl.close();
