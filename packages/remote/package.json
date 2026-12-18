@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@yt-hub/shared": "*",
-    "fflate": "^0.8.4"
+    "fflate": "^0.8.4",
+    "jsqr": "^1.4.0"
   }
 }

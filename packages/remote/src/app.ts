@@ -1024,4 +1024,102 @@ if (CLOUD) {
   if (hint) hint.textContent = 'Abre la extensión → pestaña Dispositivos → Generar código. También puedes escanear el QR.';
 }
 
+// ---------- QR scanner ----------
+const scanBtn = $<HTMLButtonElement>('scan-btn');
+const scanOverlay = $<HTMLElement>('scan-overlay');
+const scanVideo = $<HTMLVideoElement>('scan-video');
+const scanMsg = $<HTMLElement>('scan-msg');
+let scanStream: MediaStream | null = null;
+let scanning = false;
+
+function codeFromScan(text: string): string | null {
+  let candidate = text.trim();
+  try {
+    const fromUrl = new URL(candidate).searchParams.get('code');
+    if (fromUrl) candidate = fromUrl;
+  } catch {
+    // not a URL: maybe a raw code
+  }
+  const normalized = normalizePairingCode(candidate);
+  return isValidPairingCode(normalized) ? formatPairingCode(normalized) : null;
+}
+
+function stopScan(): void {
+  scanning = false;
+  scanStream?.getTracks().forEach((t) => t.stop());
+  scanStream = null;
+  scanVideo.srcObject = null;
+  scanOverlay.classList.add('hidden');
+}
+
+async function startScan(): Promise<void> {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    pairError.textContent = 'Este navegador no permite usar la cámara. Escribe el código a mano.';
+    pairError.classList.remove('hidden');
+    return;
+  }
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+  } catch {
+    pairError.textContent = 'Sin permiso de cámara. Actívalo en el navegador o escribe el código.';
+    pairError.classList.remove('hidden');
+    return;
+  }
+  scanMsg.textContent = 'Apunta al QR de la extensión';
+  scanVideo.srcObject = scanStream;
+  scanOverlay.classList.remove('hidden');
+  await scanVideo.play().catch(() => {});
+  scanning = true;
+
+  type Detector = { detect(src: CanvasImageSource): Promise<Array<{ rawValue: string }>> };
+  const BD = (window as unknown as { BarcodeDetector?: new (o: { formats: string[] }) => Detector }).BarcodeDetector;
+  const detector = BD ? new BD({ formats: ['qr_code'] }) : null;
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  const jsQR = detector ? null : (await import('jsqr')).default;
+
+  const tick = async (): Promise<void> => {
+    if (!scanning) return;
+    if (scanVideo.readyState >= 2 && scanVideo.videoWidth) {
+      let text: string | null = null;
+      try {
+        if (detector) {
+          text = (await detector.detect(scanVideo))[0]?.rawValue ?? null;
+        } else if (ctx && jsQR) {
+          const w = 480;
+          const h = Math.round((scanVideo.videoHeight / scanVideo.videoWidth) * w);
+          canvas.width = w;
+          canvas.height = h;
+          ctx.drawImage(scanVideo, 0, 0, w, h);
+          text = jsQR(ctx.getImageData(0, 0, w, h).data, w, h)?.data ?? null;
+        }
+      } catch {
+        // keep scanning
+      }
+      if (text) {
+        const code = codeFromScan(text);
+        if (code) {
+          stopScan();
+          pairError.classList.add('hidden');
+          const error = await pairWithCloudCode(code);
+          if (error) return showPairView(error);
+          pinInput.value = '';
+          enterRemote();
+          return;
+        }
+        scanMsg.textContent = 'Ese QR no es de YT Hub. Prueba otro.';
+      }
+    }
+    setTimeout(tick, 200);
+  };
+  tick();
+}
+
+if (CLOUD) scanBtn.classList.remove('hidden');
+scanBtn.addEventListener('click', startScan);
+$<HTMLButtonElement>('scan-close').addEventListener('click', stopScan);
+
 bootstrap();
