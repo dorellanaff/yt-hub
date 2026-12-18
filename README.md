@@ -66,6 +66,10 @@ npm run build
 
 Desarrollo local del relay: `npm run dev --workspace=@yt-hub/relay` (puerto 8787) y construir con los valores por defecto.
 
+### Actualizar la extensión tras un deploy
+
+Cada deploy a Vercel reconstruye la extensión y publica sus zips junto con la PWA (`/yt-hub-extension-chrome.zip`, `/yt-hub-extension-firefox.zip`), así que siempre hay un zip al día. Para tomar cambios del código de la extensión: baja el zip desde `/extension.html`, descomprímelo sobre la carpeta cargada y pulsa **recargar** en `chrome://extensions`. Cambios solo de la PWA (HTML/CSS/JS de `packages/remote`) no requieren actualizar la extensión. Con la Web Store la actualización es automática.
+
 ## Funciones de la PWA
 
 - **Gestos:** deslizar la portada a izquierda/derecha = anterior/siguiente; deslizar hacia arriba desde la barra inferior = abrir la cola. Vibración háptica en acciones.
