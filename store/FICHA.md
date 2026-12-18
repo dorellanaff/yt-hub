@@ -1,6 +1,6 @@
 # Ficha de la Chrome Web Store — todo listo para copiar/pegar
 
-Archivos: zip `packages/remote/dist/yt-hub-extension-chrome.zip` · ícono `store/logo-128.png` · capturas `store/screenshots/01..04.png` (1280×800) · tile pequeño `store/promo-small-440x280.png` · marquee `store/promo-marquee-1400x560.png`.
+Archivos: zip `packages/remote/dist/yt-hub-extension-chrome.zip` · ícono `store/logo-128.png` · capturas `store/screenshots/01..05.png` (1280×800, regenerables con `node store/make-screenshots.mjs`) · tile pequeño `store/promo-small-440x280.png` · marquee `store/promo-marquee-1400x560.png`.
 Pasos y cuenta de desarrollador (5 USD): ver `store/PUBLICAR.md`.
 
 ## 1. Pestaña "Store listing"
@@ -27,6 +27,7 @@ CÓMO FUNCIONA
 QUÉ PUEDES HACER
 • Reproducir / pausar, anterior / siguiente y mover la barra de progreso.
 • Subir y bajar el volumen, silenciar, me gusta / no me gusta.
+• Buscar canciones o videos desde el teléfono y reproducirlos en la computadora.
 • Ver la portada, el título y la cola de reproducción.
 • Cambiar entre pestañas de YouTube abiertas.
 • Controlar varias computadoras desde un mismo teléfono (PC, Mac, oficina).
@@ -52,6 +53,7 @@ HOW IT WORKS
 WHAT YOU CAN DO
 • Play / pause, previous / next and seek.
 • Volume, mute, like / dislike.
+• Search songs or videos from the phone and play them on the computer.
 • See cover art, title and the play queue.
 • Switch between open YouTube tabs.
 • Control several computers from one phone (PC, Mac, office).
@@ -67,9 +69,10 @@ YT Hub is an independent project and is not affiliated with, sponsored by or end
 
 **Capturas (en este orden y con este texto alternativo)**
 1. `01.png` — Tu YouTube, en el control de tu celular
-2. `02.png` — Empareja con un código de un solo uso
-3. `03.png` — Varias computadoras, un solo control
-4. `04.png` — Control total, incluso con la pantalla bloqueada
+2. `02.png` — Busca y reproduce desde el celular
+3. `03.png` — Empareja con un código de un solo uso
+4. `04.png` — Varias computadoras, un solo control
+5. `05.png` — Control total, incluso con la pantalla bloqueada
 
 **Sitio web oficial / Soporte:** `https://yt-hub-remote.vercel.app` · soporte: `https://github.com/dorellanaff/yt-hub` *(el repo es privado: usa tu correo de contacto o crea un repo público solo para issues)*.
 
