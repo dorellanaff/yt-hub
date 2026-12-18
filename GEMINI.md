@@ -69,7 +69,11 @@ Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 
   - Botones de transporte: fondo `rgba(255,255,255,.1)` (el negro `rgba(11,12,16,.72)` se veía feo sobre el arte).
   - La línea gris bajo la hora la dibuja iOS, no la app.
   - `vp-test.html` (página de prueba de viewport, 6 variantes) se eliminó tras confirmar el fix; está en el historial (commit 4bdcc64) si hace falta repetir la prueba.
-  - Cada cambio de CSS sube la caché del SW (`yt-hub-shell-vN`); versión actual v13.
+  - Cada cambio de CSS sube la caché del SW (`yt-hub-shell-vN`); versión actual v14.
+  - **Historial de intentos fallidos** (commits en `main`): `7d0a3a8` html/body `position:fixed`; `4f7c89f` capas `bottom:-260px`; `4de53c8` `100lvh` + wrapper `.ambient`; `a5c1d4d` JS `--app-h = screen.height`; `05fe2d9` sin `cover` + `black` (funciona, barra opaca); `9e8b204` `cover`+`translucent` con `dvh` (volvió la franja, revertido en `8e34ea0`); `cdedcd2` fix final `100vh` standalone; `05e22bf` barra superior sólida + botones claros; `ad3803c`/`accdbf7` chips bajados (28px → 12px).
+  - **Cómo probar un cambio de viewport**: desplegar una página aparte (sin manifest) con `cover`+`translucent`, instalarla en el iPhone, relanzar la app tras cada variante y leer `innerHeight` vs `screen.height` (en iPhone 16: 852; SHORT = 793). El tamaño se decide al **abrir** la app.
+  - Referencia: `/home/dorellana/lab/bible-frontend` usa `statusBarStyle: default` (barra opaca, sin `cover`): sirve de fallback, no de edge-to-edge. `/home/dorellana/lab/ccg-event` no es una PWA (solo `100vh`).
+  - Fuentes del análisis (revisor Opus): livingsparks/ios-pwa-status-bar-gap, WebKit bugs 313800, 301994, 301108, 254868, 316008, firt.dev/notes/pwa-ios.
 
 - **Vercel**: `vercel.json` lleva `"framework": null`. Vercel bloquea deploys cuyo autor de commit no tiene permiso: en este repo el git local usa `dorellanaff` + `14044249+dorellanaff@users.noreply.github.com` (el email global es el de trabajo; no usarlo aquí).
 - Las páginas web no pueden abrir `chrome://`; `extension.html` ofrece botón de copiar la dirección.
@@ -80,7 +84,8 @@ Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 
 
 (Resuelto: typecheck limpio; botón pantalla bloqueada usa `ensureEnabledOnGesture` dentro del click. Email de trabajo en 2 commits viejos: el usuario dijo que no importa.)
 
-- Sin probar: Firefox real, pestaña real de YouTube contra el relay desplegado, iPhone real.
+- Sin probar: Firefox real, pestaña real de YouTube contra el relay desplegado.
+- iPhone real (16, iOS 27.2): edge-to-edge con isla dinámica confirmado en captura; afinar a ojo la separación de los chips "Conectado"/"YT Music" respecto a la isla (hoy `inset-top + 12px`). Si la franja gris de abajo reaparece de forma intermitente: ver bugs de WebKit arriba o volver a la barra opaca.
 - Sin rate limit en `POST /api/rooms` (riesgo si se comparte la URL).
 
 ## Reglas de trabajo (del usuario)
