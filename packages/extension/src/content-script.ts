@@ -1,4 +1,5 @@
-import type { LikeState, PlayerState, QueueItem, RemoteCommand, SiteKind } from '@yt-hub/shared';
+import { buildSearchRequest, parseSearchResponse } from '@yt-hub/shared';
+import type { LikeState, PlayerState, QueueItem, RemoteCommand, SearchResult, SiteKind } from '@yt-hub/shared';
 
 declare global {
   interface Window {
@@ -231,7 +232,9 @@ function navigateInApp(target: URL): boolean {
   return true;
 }
 
-async function executeCommand(cmd: RemoteCommand): Promise<{ ok: boolean; error?: string }> {
+async function executeCommand(
+  cmd: RemoteCommand
+): Promise<{ ok: boolean; error?: string; results?: SearchResult[] }> {
   const video = getVideo();
 
   switch (cmd.action) {
@@ -371,6 +374,23 @@ async function executeCommand(cmd: RemoteCommand): Promise<{ ok: boolean; error?
       if (!link) return { ok: false, error: 'Elemento de lista no encontrado' };
       link.click();
       return { ok: true };
+    }
+    case 'search': {
+      const query = typeof cmd.query === 'string' ? cmd.query.trim().slice(0, 200) : '';
+      if (!query) return { ok: false, error: 'Búsqueda vacía' };
+      try {
+        // Mismo origen que la página: YouTube rechaza (403) la API desde el service worker.
+        const req = buildSearchRequest(SITE, query);
+        const res = await fetch(req.url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(req.body)
+        });
+        if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
+        return { ok: true, results: parseSearchResponse(SITE, await res.json()) };
+      } catch (err) {
+        return { ok: false, error: err instanceof Error ? err.message : 'Error al buscar' };
+      }
     }
     case 'playVideo': {
       const id = typeof cmd.videoId === 'string' ? cmd.videoId : '';

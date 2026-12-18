@@ -1,8 +1,6 @@
 import {
   DEFAULT_SERVER_PORT,
   RELAY_PING,
-  buildSearchRequest,
-  parseSearchResponse,
   type SearchResultsPayload,
   type SiteKind,
   type RelayCodeResponse,
@@ -317,17 +315,27 @@ async function handleSearch(command: RemoteCommand): Promise<{ ok: boolean; erro
   if (!query) return { ok: false, error: 'Búsqueda vacía' };
   const site: SiteKind = command.site === 'youtube' ? 'youtube' : 'ytmusic';
   const payload: SearchResultsPayload = { query, site, results: [] };
-  try {
-    const req = buildSearchRequest(site, query);
-    const res = await fetch(req.url, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(req.body)
-    });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    payload.results = parseSearchResponse(site, await res.json());
-  } catch (err) {
-    payload.error = err instanceof Error ? err.message : 'Error al buscar';
+  // La API de YouTube rechaza (403) las llamadas desde el service worker: se hace desde una pestaña del sitio.
+  let tabId: number | null = null;
+  for (const c of [command.tabId, activeTabId, ...tabStates.keys()]) {
+    if (typeof c === 'number' && tabStates.get(c)?.site === site) {
+      tabId = c;
+      break;
+    }
+  }
+  if (tabId === null) {
+    payload.error = `Abre ${site === 'ytmusic' ? 'YT Music' : 'YouTube'} en el navegador`;
+  } else {
+    try {
+      const res = (await chrome.tabs.sendMessage(tabId, {
+        type: 'bg:command',
+        command: { ...command, query, tabId }
+      })) as { ok: boolean; error?: string; results?: SearchResultsPayload['results'] } | undefined;
+      if (res?.ok) payload.results = res.results ?? [];
+      else payload.error = res?.error ?? 'Sin respuesta de la pestaña';
+    } catch (err) {
+      payload.error = err instanceof Error ? err.message : 'Error al buscar';
+    }
   }
   if (ws?.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'ext:searchResults', payload }));
