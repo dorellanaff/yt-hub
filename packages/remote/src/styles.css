@@ -126,7 +126,7 @@ textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+  padding: calc(env(safe-area-inset-top) + 16px) 20px max(24px, env(safe-area-inset-bottom));
 }
 
 .pair-card {
@@ -312,7 +312,7 @@ a.icon-btn-sm {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: max(12px, env(safe-area-inset-top)) 22px max(22px, calc(env(safe-area-inset-bottom) + 8px));
+  padding: calc(env(safe-area-inset-top) + 28px) 22px max(22px, calc(env(safe-area-inset-bottom) + 8px));
   gap: clamp(10px, 1.8svh, 18px);
 }
 
