@@ -11,7 +11,7 @@ Controla **YouTube** y **YouTube Music** desde cualquier lugar: una extensión d
 
 - `packages/shared`: Tipos y protocolo WebSocket compartidos entre extensión, servidor y app móvil.
 - `packages/server`: Servidor puente HTTP + WebSocket en Node.js/TypeScript (`0.0.0.0:4242`), generación de código QR y PIN de emparejamiento de 6 dígitos.
-- `packages/remote`: PWA nativa para móvil (Safari/iPhone "Agregar a inicio", Chrome Android). Desplegada en Vercel; incluye service worker (caché del shell, `yt-hub-shell-v1`) y gestos táctiles.
+- `packages/remote`: PWA nativa para móvil (Safari/iPhone "Agregar a inicio", Chrome Android). Desplegada en Vercel; incluye service worker (caché del shell, `yt-hub-shell-v2`) y gestos táctiles.
 - `packages/extension`: Extensión de Chrome (Manifest V3) para controlar pestañas de YouTube / YouTube Music y conectarse al puente local.
 
 ## Instalación y compilación
@@ -62,7 +62,13 @@ npm run build
 - **Gestos:** deslizar la portada a izquierda/derecha = anterior/siguiente; deslizar hacia arriba desde la barra inferior = abrir la cola. Vibración háptica en acciones.
 - **Instalable:** service worker cachea el shell; si ya tenías la PWA abierta, recarga para activar la nueva versión.
 - **Navegar:** la PWA puede enviar el comando `navigate` para abrir contenido dentro de la pestaña de YouTube / YouTube Music. La extensión prefiere la pestaña instalada como PWA (`isPwa`).
-- **Pantalla bloqueada:** controles vía `mediaSession`.
+- **Varias computadoras:** la PWA guarda los emparejamientos y permite cambiar entre ellos, renombrar, quitar o añadir otra desde una hoja inferior.
+- **Pantalla bloqueada:** controles vía `mediaSession`; el audio silencioso se activa solo en el primer toque (ya no hay botón). iOS no deja leer los botones físicos de volumen: usa el slider.
+- **Interfaz:** diseño glass, portada completa sobre fondo difuminado, título en 2 líneas.
+
+### Publicar la extensión en la Chrome Web Store
+
+Guía en [`store/PUBLICAR.md`](store/PUBLICAR.md); textos, permisos y respuestas de privacidad en [`store/FICHA.md`](store/FICHA.md). Política de privacidad: `/privacy.html`. Los íconos se regeneran con `scripts/make-icons.mjs`.
 
 ### 4. Emparejar
 
