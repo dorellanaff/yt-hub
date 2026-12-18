@@ -1,6 +1,10 @@
 import {
   DEFAULT_SERVER_PORT,
   RELAY_PING,
+  buildSearchRequest,
+  parseSearchResponse,
+  type SearchResultsPayload,
+  type SiteKind,
   type RelayCodeResponse,
   type RelayCreateRoomResponse,
   type RelayStatusResponse,
@@ -308,7 +312,61 @@ function findPwaTab(site: 'ytmusic' | 'youtube', preferredTabId?: number): numbe
   return null;
 }
 
+async function handleSearch(command: RemoteCommand): Promise<{ ok: boolean; error?: string }> {
+  const query = typeof command.query === 'string' ? command.query.trim().slice(0, 200) : '';
+  if (!query) return { ok: false, error: 'Búsqueda vacía' };
+  const site: SiteKind = command.site === 'youtube' ? 'youtube' : 'ytmusic';
+  const payload: SearchResultsPayload = { query, site, results: [] };
+  try {
+    const req = buildSearchRequest(site, query);
+    const res = await fetch(req.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(req.body)
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    payload.results = parseSearchResponse(site, await res.json());
+  } catch (err) {
+    payload.error = err instanceof Error ? err.message : 'Error al buscar';
+  }
+  if (ws?.readyState === WebSocket.OPEN) {
+    ws.send(JSON.stringify({ type: 'ext:searchResults', payload }));
+  }
+  return payload.error ? { ok: false, error: `Búsqueda fallida: ${payload.error}` } : { ok: true };
+}
+
 async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; error?: string }> {
+  if (command.action === 'search') return handleSearch(command);
+
+  if (command.action === 'playVideo') {
+    const id = typeof command.videoId === 'string' ? command.videoId : '';
+    if (!/^[\w-]{11}$/.test(id)) return { ok: false, error: 'Video inválido' };
+    const site: SiteKind = command.site === 'youtube' ? 'youtube' : 'ytmusic';
+    const origin = site === 'ytmusic' ? 'https://music.youtube.com' : 'https://www.youtube.com';
+    // Prefiere una pestaña del mismo sitio (la indicada, la activa o cualquiera).
+    let tabId: number | null = null;
+    const candidates = [command.tabId, activeTabId, ...tabStates.keys()];
+    for (const c of candidates) {
+      if (typeof c === 'number' && tabStates.get(c)?.site === site) {
+        tabId = c;
+        break;
+      }
+    }
+    if (tabId === null) {
+      await chrome.tabs.create({ url: `${origin}/watch?v=${id}` });
+      return { ok: true };
+    }
+    try {
+      const res = (await chrome.tabs.sendMessage(tabId, {
+        type: 'bg:command',
+        command: { ...command, tabId }
+      })) as { ok: boolean; error?: string } | undefined;
+      return res ?? { ok: false, error: 'Sin respuesta de la pestaña' };
+    } catch (err) {
+      return { ok: false, error: err instanceof Error ? err.message : 'Error al reproducir' };
+    }
+  }
+
   if (command.action === 'navigate') {
     if (typeof command.url !== 'string' || !command.url) {
       return { ok: false, error: 'URL inválida' };

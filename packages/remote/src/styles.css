@@ -1318,3 +1318,26 @@ a.icon-btn-sm {
 .search-recent-item:active {
   background: var(--chip);
 }
+
+.search-sites {
+  display: flex;
+  gap: 8px;
+}
+
+.search-site {
+  flex: 1;
+  padding: 9px;
+  border-radius: 12px;
+  border: 1px solid var(--card-border);
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.search-site.active {
+  background: var(--chip);
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.35);
+}

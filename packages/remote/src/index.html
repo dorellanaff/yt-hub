@@ -270,13 +270,19 @@
       <div class="sheet" role="dialog" aria-modal="true" aria-label="Buscar">
         <div class="sheet-grabber" aria-hidden="true"><span></span></div>
         <div class="sheet-header">
-          <h3 id="search-title">Buscar</h3>
+          <h3>Buscar</h3>
           <button id="search-close" class="icon-btn-sm" type="button" aria-label="Cerrar">✕</button>
         </div>
         <form id="search-form" class="search-form">
           <input id="search-input" type="search" enterkeyhint="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Canción, artista o video" required />
-          <button type="submit" class="btn-primary">Buscar en la computadora</button>
+          <div class="search-sites" role="group" aria-label="Sitio">
+            <button type="button" id="search-site-music" class="search-site">YT Music</button>
+            <button type="button" id="search-site-yt" class="search-site">YouTube</button>
+          </div>
+          <button type="submit" class="btn-primary">Buscar</button>
         </form>
+        <p id="search-status" class="muted hidden"></p>
+        <div id="search-results" class="sheet-list"></div>
         <div id="search-recent" class="sheet-list"></div>
       </div>
     </div>

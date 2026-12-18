@@ -10,6 +10,7 @@ import {
   type CommandAction,
   type HubSnapshot,
   type PlayerState,
+  type SearchResultsPayload,
   type RemoteToServerMessage,
   type ServerToRemoteMessage
 } from '@yt-hub/shared';
@@ -111,7 +112,10 @@ const queueList = $<HTMLDivElement>('queue-list');
 const searchBtn = $<HTMLButtonElement>('search-btn');
 const searchSheet = $<HTMLDivElement>('search-sheet');
 const searchClose = $<HTMLButtonElement>('search-close');
-const searchTitle = $<HTMLHeadingElement>('search-title');
+const searchSiteMusic = $<HTMLButtonElement>('search-site-music');
+const searchSiteYt = $<HTMLButtonElement>('search-site-yt');
+const searchStatus = $<HTMLParagraphElement>('search-status');
+const searchResults = $<HTMLDivElement>('search-results');
 const searchForm = $<HTMLFormElement>('search-form');
 const searchInput = $<HTMLInputElement>('search-input');
 const searchRecent = $<HTMLDivElement>('search-recent');
@@ -179,9 +183,17 @@ function loadSearchHistory(): string[] {
   }
 }
 
-function currentSearchSite(): 'ytmusic' | 'youtube' {
-  return latestSnapshot?.player?.site === 'youtube' ? 'youtube' : 'ytmusic';
+let searchSite: 'ytmusic' | 'youtube' = 'ytmusic';
+let pendingQuery: string | null = null;
+
+function setSearchSite(site: 'ytmusic' | 'youtube'): void {
+  searchSite = site;
+  searchSiteMusic.classList.toggle('active', site === 'ytmusic');
+  searchSiteYt.classList.toggle('active', site === 'youtube');
 }
+
+searchSiteMusic.addEventListener('click', () => setSearchSite('ytmusic'));
+searchSiteYt.addEventListener('click', () => setSearchSite('youtube'));
 
 function renderSearchRecent(): void {
   searchRecent.replaceChildren();
@@ -190,7 +202,10 @@ function renderSearchRecent(): void {
     btn.type = 'button';
     btn.className = 'search-recent-item';
     btn.textContent = q;
-    btn.addEventListener('click', () => runSearch(q));
+    btn.addEventListener('click', () => {
+      searchInput.value = q;
+      runSearch(q);
+    });
     searchRecent.appendChild(btn);
   }
 }
@@ -198,29 +213,67 @@ function renderSearchRecent(): void {
 function runSearch(query: string): void {
   const q = query.trim();
   if (!q) return;
-  const site = currentSearchSite();
-  const url =
-    site === 'ytmusic'
-      ? `https://music.youtube.com/search?q=${encodeURIComponent(q)}`
-      : `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
-  sendMessage({
-    type: 'command',
-    action: 'navigate',
-    url,
-    tabId: latestSnapshot?.activeTabId ?? undefined
-  });
+  pendingQuery = q;
+  sendMessage({ type: 'command', action: 'search', query: q, site: searchSite });
   const history = [q, ...loadSearchHistory().filter((x) => x.toLowerCase() !== q.toLowerCase())].slice(0, 8);
   localStorage.setItem(SEARCH_HISTORY_KEY, JSON.stringify(history));
-  searchInput.value = '';
   searchInput.blur();
-  searchSheetCtrl.close();
-  showToast(`Buscando "${q}" en ${site === 'ytmusic' ? 'YT Music' : 'YouTube'}`);
+  searchRecent.replaceChildren();
+  searchResults.replaceChildren();
+  searchStatus.textContent = 'Buscando…';
+  searchStatus.classList.remove('hidden');
+}
+
+function renderSearchResults(payload: SearchResultsPayload): void {
+  if (payload.query !== pendingQuery || payload.site !== searchSite) return;
+  searchResults.replaceChildren();
+  if (payload.error || payload.results.length === 0) {
+    searchStatus.textContent = payload.error ? `No se pudo buscar: ${payload.error}` : 'Sin resultados';
+    searchStatus.classList.remove('hidden');
+    return;
+  }
+  searchStatus.classList.add('hidden');
+  for (const r of payload.results) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'sheet-item';
+
+    const img = document.createElement('img');
+    img.className = 'sheet-thumb';
+    img.src = r.thumbnail || '/icon.svg';
+    img.alt = '';
+
+    const info = document.createElement('div');
+    info.className = 'sheet-item-info';
+    const title = document.createElement('div');
+    title.className = 'sheet-item-title';
+    title.textContent = r.title;
+    const sub = document.createElement('div');
+    sub.className = 'sheet-item-sub';
+    sub.textContent = r.subtitle;
+    info.append(title, sub);
+
+    btn.append(img, info);
+    btn.addEventListener('click', () => {
+      triggerHaptic(8);
+      sendMessage({
+        type: 'command',
+        action: 'playVideo',
+        videoId: r.videoId,
+        site: payload.site,
+        tabId: latestSnapshot?.activeTabId ?? undefined
+      });
+      searchSheetCtrl.close();
+      showToast(`Reproduciendo: ${r.title}`);
+    });
+    searchResults.appendChild(btn);
+  }
 }
 
 searchBtn.addEventListener('click', () => {
   triggerHaptic(8);
-  searchTitle.textContent = currentSearchSite() === 'ytmusic' ? 'Buscar en YT Music' : 'Buscar en YouTube';
-  renderSearchRecent();
+  setSearchSite(latestSnapshot?.player?.site === 'youtube' ? 'youtube' : 'ytmusic');
+  if (!searchResults.hasChildNodes()) renderSearchRecent();
   searchSheetCtrl.open();
   setTimeout(() => searchInput.focus(), 250);
 });
@@ -591,6 +644,8 @@ function connectWebSocket(token: string): void {
       const msg = JSON.parse(event.data) as ServerToRemoteMessage;
       if (msg.type === 'remote:snapshot') {
         renderSnapshot(msg.snapshot);
+      } else if (msg.type === 'remote:searchResults') {
+        renderSearchResults(msg.payload);
       } else if (msg.type === 'remote:error') {
         showToast(msg.message);
       }

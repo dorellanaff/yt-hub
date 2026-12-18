@@ -280,6 +280,15 @@ export class RoomDO extends DurableObject {
     if (msg?.type === 'ext:state') {
       this.snapshot = { ...msg.snapshot, extensionConnected: true, serverTime: Date.now() };
       this.broadcastSnapshot(this.snapshot);
+    } else if (msg?.type === 'ext:searchResults' && msg.payload) {
+      const payload = JSON.stringify({ type: 'remote:searchResults', payload: msg.payload } satisfies ServerToRemoteMessage);
+      for (const remote of this.ctx.getWebSockets('remote')) {
+        try {
+          remote.send(payload);
+        } catch {
+          // socket closing
+        }
+      }
     } else if (msg?.type === 'ext:commandResult' && !msg.ok && msg.error) {
       for (const remote of this.ctx.getWebSockets('remote')) {
         this.sendTo(remote, { type: 'remote:error', message: msg.error });

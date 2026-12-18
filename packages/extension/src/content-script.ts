@@ -372,6 +372,29 @@ async function executeCommand(cmd: RemoteCommand): Promise<{ ok: boolean; error?
       link.click();
       return { ok: true };
     }
+    case 'playVideo': {
+      const id = typeof cmd.videoId === 'string' ? cmd.videoId : '';
+      if (!/^[\w-]{11}$/.test(id)) return { ok: false, error: 'Video inválido' };
+      const app = document.querySelector(SITE === 'ytmusic' ? 'ytmusic-app' : 'ytd-app');
+      const watchUrl = `${location.origin}/watch?v=${id}`;
+      const endpoint =
+        SITE === 'ytmusic'
+          ? { watchEndpoint: { videoId: id } }
+          : {
+              commandMetadata: { webCommandMetadata: { url: `/watch?v=${id}`, webPageType: 'WEB_PAGE_TYPE_WATCH' } },
+              watchEndpoint: { videoId: id }
+            };
+      if (app) {
+        app.dispatchEvent(new CustomEvent('yt-navigate', { bubbles: true, composed: true, detail: { endpoint } }));
+        // Si la SPA no navegó, recarga con la URL directa.
+        for (let i = 0; i < 12; i++) {
+          await new Promise((r) => setTimeout(r, 250));
+          if (new URL(location.href).searchParams.get('v') === id) return { ok: true };
+        }
+      }
+      location.href = watchUrl;
+      return { ok: true };
+    }
     case 'navigate': {
       if (typeof cmd.url !== 'string' || !cmd.url) return { ok: false, error: 'URL inválida' };
       let target: URL;

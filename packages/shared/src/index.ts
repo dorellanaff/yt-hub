@@ -67,7 +67,9 @@ export type CommandAction =
   | 'selectTab'
   | 'playQueueIndex'
   | 'focusTab'
-  | 'navigate';
+  | 'navigate'
+  | 'search'
+  | 'playVideo';
 
 export interface RemoteCommand {
   type: 'command';
@@ -76,6 +78,26 @@ export interface RemoteCommand {
   action: CommandAction;
   value?: number;
   url?: string;
+  /** `search`: texto a buscar. */
+  query?: string;
+  /** `playVideo`: id del video/canción a reproducir. */
+  videoId?: string;
+  /** `search` / `playVideo`: sitio objetivo. */
+  site?: SiteKind;
+}
+
+export interface SearchResult {
+  videoId: string;
+  title: string;
+  subtitle: string;
+  thumbnail?: string;
+}
+
+export interface SearchResultsPayload {
+  query: string;
+  site: SiteKind;
+  results: SearchResult[];
+  error?: string;
 }
 
 export type ExtensionSnapshotPayload = Omit<HubSnapshot, 'extensionConnected' | 'serverTime'>;
@@ -83,7 +105,8 @@ export type ExtensionSnapshotPayload = Omit<HubSnapshot, 'extensionConnected' | 
 export type ExtensionToServerMessage =
   | { type: 'ext:state'; snapshot: ExtensionSnapshotPayload }
   | { type: 'ext:pong'; ts: number }
-  | { type: 'ext:commandResult'; id?: string; ok: boolean; error?: string };
+  | { type: 'ext:commandResult'; id?: string; ok: boolean; error?: string }
+  | { type: 'ext:searchResults'; payload: SearchResultsPayload };
 
 export type ServerToExtensionMessage =
   | { type: 'srv:command'; command: RemoteCommand }
@@ -93,7 +116,8 @@ export type ServerToExtensionMessage =
 export type ServerToRemoteMessage =
   | { type: 'remote:snapshot'; snapshot: HubSnapshot }
   | { type: 'remote:pong'; ts: number }
-  | { type: 'remote:error'; message: string };
+  | { type: 'remote:error'; message: string }
+  | { type: 'remote:searchResults'; payload: SearchResultsPayload };
 
 export type RemoteToServerMessage =
   | RemoteCommand
@@ -176,4 +200,97 @@ export interface RelayStatusResponse {
   extensionConnected: boolean;
   remoteCount: number;
   deviceCount: number;
+}
+
+
+// ---------------------------------------------------------------- Búsqueda (InnerTube)
+
+const MAX_SEARCH_RESULTS = 20;
+
+/** Cuerpo y URL para buscar canciones (YT Music) o videos (YouTube) con la API interna del sitio. */
+export function buildSearchRequest(site: SiteKind, query: string): { url: string; body: unknown } {
+  if (site === 'ytmusic') {
+    return {
+      url: 'https://music.youtube.com/youtubei/v1/search?prettyPrint=false',
+      body: {
+        context: { client: { clientName: 'WEB_REMIX', clientVersion: '1.20241127.01.00', hl: 'es' } },
+        query,
+        // filtro "Canciones"
+        params: 'EgWKAQIIAWoQEAMQBBAJEAoQBRAQEBUQEQ=='
+      }
+    };
+  }
+  return {
+    url: 'https://www.youtube.com/youtubei/v1/search?prettyPrint=false',
+    body: {
+      context: { client: { clientName: 'WEB', clientVersion: '2.20241127.01.00', hl: 'es' } },
+      query
+    }
+  };
+}
+
+type Json = Record<string, any> | any[] | null | undefined;
+
+function collect(node: Json, key: string, out: any[]): void {
+  if (!node || typeof node !== 'object') return;
+  if (Array.isArray(node)) {
+    for (const v of node) collect(v, key, out);
+    return;
+  }
+  for (const [k, v] of Object.entries(node)) {
+    if (k === key) out.push(v);
+    else collect(v as Json, key, out);
+  }
+}
+
+function runsText(t: any): string {
+  if (!t) return '';
+  if (typeof t.simpleText === 'string') return t.simpleText;
+  return Array.isArray(t.runs) ? t.runs.map((r: any) => r?.text ?? '').join('') : '';
+}
+
+function lastThumb(t: any): string | undefined {
+  const arr = t?.thumbnails;
+  return Array.isArray(arr) && arr.length ? arr[arr.length - 1]?.url : undefined;
+}
+
+export function parseSearchResponse(site: SiteKind, json: unknown): SearchResult[] {
+  const results: SearchResult[] = [];
+  const seen = new Set<string>();
+  const push = (r: SearchResult): void => {
+    if (!r.videoId || !r.title || seen.has(r.videoId)) return;
+    seen.add(r.videoId);
+    results.push(r);
+  };
+
+  if (site === 'ytmusic') {
+    const items: any[] = [];
+    collect(json as Json, 'musicResponsiveListItemRenderer', items);
+    for (const it of items) {
+      const videoId: string | undefined =
+        it?.overlay?.musicItemThumbnailOverlayRenderer?.content?.musicPlayButtonRenderer?.playNavigationEndpoint
+          ?.watchEndpoint?.videoId;
+      if (!videoId) continue;
+      const cols: any[] = it.flexColumns ?? [];
+      push({
+        videoId,
+        title: runsText(cols[0]?.musicResponsiveListItemFlexColumnRenderer?.text),
+        subtitle: runsText(cols[1]?.musicResponsiveListItemFlexColumnRenderer?.text),
+        thumbnail: lastThumb(it?.thumbnail?.musicThumbnailRenderer?.thumbnail)
+      });
+    }
+  } else {
+    const items: any[] = [];
+    collect(json as Json, 'videoRenderer', items);
+    for (const it of items) {
+      const parts = [runsText(it?.ownerText), runsText(it?.lengthText), runsText(it?.viewCountText)].filter(Boolean);
+      push({
+        videoId: it?.videoId,
+        title: runsText(it?.title),
+        subtitle: parts.join(' • '),
+        thumbnail: lastThumb(it?.thumbnail)
+      });
+    }
+  }
+  return results.slice(0, MAX_SEARCH_RESULTS);
 }
