@@ -12,7 +12,7 @@ Controla **YouTube** y **YouTube Music** desde cualquier lugar: una extensión d
 - `packages/shared`: tipos y protocolo compartidos (WebSocket local + protocolo del relay).
 - `packages/relay`: Cloudflare Worker + Durable Object (SQLite, WebSocket Hibernation). Empareja extensión y PWA con código de un solo uso.
 - `packages/extension`: extensión MV3 (Chromium; build MV2 experimental para Firefox) que controla pestañas de YouTube / YouTube Music y se conecta al relay.
-- `packages/remote`: PWA nativa para móvil (Safari/iPhone "Agregar a inicio", Chrome Android). Desplegada en Vercel; incluye service worker (caché del shell, `yt-hub-shell-v4`) y gestos táctiles.
+- `packages/remote`: PWA nativa para móvil (Safari/iPhone "Agregar a inicio", Chrome Android). Desplegada en Vercel; incluye service worker (caché del shell, `yt-hub-shell-v5`) y gestos táctiles.
 - `packages/server`: puente local HTTP + WebSocket (**legado**, ver abajo).
 
 ## Instalación y compilación

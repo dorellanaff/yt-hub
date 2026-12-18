@@ -67,7 +67,10 @@ textarea {
 
 .ambient-bg {
   position: fixed;
-  inset: -44px;
+  top: -140px;
+  left: -60px;
+  right: -60px;
+  bottom: -260px;
   background-size: cover;
   background-position: center;
   filter: blur(56px) saturate(1.7) brightness(0.5);
@@ -81,20 +84,25 @@ textarea {
 
 .ambient-vignette {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: -260px;
   z-index: 0;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgba(11, 12, 16, 0.15) 0%, rgba(11, 12, 16, 0.35) 45%, rgba(11, 12, 16, 0.86) 100%);
+  background: linear-gradient(to bottom, rgba(11, 12, 16, 0.78) 0%, rgba(11, 12, 16, 0.4) 14%, rgba(11, 12, 16, 0.35) 45%, rgba(11, 12, 16, 0.7) 100%);
 }
 
 .ambient-glow {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: -260px;
   z-index: 0;
   pointer-events: none;
   background:
-    radial-gradient(60% 40% at 15% 0%, rgba(255, 45, 85, 0.22), transparent 70%),
-    radial-gradient(55% 38% at 95% 8%, rgba(255, 107, 53, 0.16), transparent 70%);
+    radial-gradient(60% 30% at 15% 0%, rgba(255, 45, 85, 0.08), transparent 70%);
 }
 
 /* Pairing View */
