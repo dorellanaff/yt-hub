@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="VP Test">
+<meta name="robots" content="noindex">
+<title>VP Test</title>
+<style>
+  html { background:#c00; }
+  body { margin:0; background:#063; color:#fff; font:13px -apple-system,sans-serif; }
+  html, body { height:100%; }
+  html.v-dvh, html.v-dvh body { height:100dvh; }
+  html.v-vh,  html.v-vh  body { height:100vh; }
+  html.v-minh { min-height:min(100lvh, calc(100% + env(safe-area-inset-top))); }
+  html.v-hidden, html.v-hidden body { overflow:hidden; }
+  #fx  { position:fixed; inset:0; border:4px solid #08f; pointer-events:none; box-sizing:border-box; }
+  #bar { position:fixed; left:0; right:0; bottom:0; height:24px; padding-bottom:env(safe-area-inset-bottom);
+         background:#fc0; color:#000; text-align:center; line-height:24px; }
+  #ui  { padding:calc(env(safe-area-inset-top) + 8px) 12px 0; }
+  pre  { white-space:pre-wrap; margin:6px 0; }
+  button { margin:2px; font-size:13px; }
+</style>
+</head>
+<body>
+<div id="fx"></div>
+<div id="ui"><div id="btns"></div><pre id="out"></pre><pre id="log"></pre></div>
+<div id="bar">fixed bottom:0</div>
+<script>
+var VARIANTS=['dvh+hidden','vh+hidden','dvh+minh+hidden','vh','dvh+minh','dvh'];
+var v=localStorage.v||VARIANTS[0];
+v.split('+').forEach(function(c){document.documentElement.classList.add('v-'+c);});
+VARIANTS.forEach(function(x){var b=document.createElement('button');b.textContent=(x===v?'● ':'')+x;
+  b.onclick=function(){localStorage.v=x;location.reload();};btns.appendChild(b);});
+function probe(h){var d=document.createElement('div');d.style.cssText='position:absolute;top:0;left:-9px;width:1px;visibility:hidden;height:'+h;
+  document.body.appendChild(d);var r=Math.round(d.getBoundingClientRect().height);d.remove();return r;}
+function env(s){var d=document.createElement('div');d.style.cssText='position:absolute;visibility:hidden;padding-top:env(safe-area-inset-'+s+')';
+  document.body.appendChild(d);var r=getComputedStyle(d).paddingTop;d.remove();return r;}
+var t0=performance.now();
+function show(){out.textContent=[
+  'variant: '+v,
+  'standalone: '+(navigator.standalone||matchMedia('(display-mode: standalone)').matches),
+  'screen.height: '+screen.height+'  innerHeight: '+innerHeight+'  vv: '+(window.visualViewport?Math.round(visualViewport.height):'-'),
+  'html clientHeight: '+document.documentElement.clientHeight+'  html box: '+Math.round(document.documentElement.getBoundingClientRect().height),
+  '100vh '+probe('100vh')+'  100dvh '+probe('100dvh')+'  100lvh '+probe('100lvh')+'  100svh '+probe('100svh'),
+  'inset top '+env('top')+'  bottom '+env('bottom'),
+  'RESULT: '+(innerHeight>=screen.height?'FULL HEIGHT':'SHORT by '+(screen.height-innerHeight)+'pt')
+].join('\n');}
+function logit(e){log.textContent+=Math.round(performance.now()-t0)+'ms '+e+' innerHeight='+innerHeight+'\n';show();}
+addEventListener('resize',function(){logit('resize');});
+logit('load');setTimeout(function(){logit('t+1500');},1500);
+</script>
+</body>
+</html>

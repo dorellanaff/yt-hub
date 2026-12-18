@@ -54,7 +54,7 @@ await esbuild.build({
 });
 
 for (const file of [
-  'index.html', 'extension.html', '404.html', 'privacy.html', 'styles.css', 'manifest.webmanifest', 'sw.js',
+  'index.html', 'extension.html', '404.html', 'privacy.html', 'vp-test.html', 'styles.css', 'manifest.webmanifest', 'sw.js',
   'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png'
 ]) {
   fs.copyFileSync(path.join(srcDir, file), path.join(distDir, file));
