@@ -4,11 +4,11 @@
     <meta charset="utf-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"
     />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <meta name="apple-mobile-web-app-title" content="YT Hub" />
     <meta name="theme-color" content="#0b0c10" />
     <title>YT Hub Remote</title>
@@ -16,20 +16,6 @@
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/icon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <script>
-      // iOS standalone: el viewport reportado puede ser menor que la pantalla (franja abajo).
-      (function () {
-        function set() {
-          var h = window.innerHeight;
-          var standalone = navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches);
-          if (standalone && window.innerHeight > window.innerWidth) h = Math.max(h, screen.height);
-          document.documentElement.style.setProperty('--app-h', h + 'px');
-        }
-        set();
-        addEventListener('resize', set);
-        addEventListener('orientationchange', function () { setTimeout(set, 250); });
-      })();
-    </script>
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
