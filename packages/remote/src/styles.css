@@ -1,8 +1,12 @@
 :root {
   color-scheme: dark;
   --bg: #0b0c10;
-  --card: rgba(255, 255, 255, 0.08);
-  --card-border: rgba(255, 255, 255, 0.12);
+  --card: rgba(255, 255, 255, 0.07);
+  --card-border: rgba(255, 255, 255, 0.11);
+  --glass: rgba(255, 255, 255, 0.07);
+  --glass-strong: rgba(255, 255, 255, 0.12);
+  --hairline: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --grad: linear-gradient(135deg, #ff2d55 0%, #ff6b35 100%);
   --text: #f8fafc;
   --muted: rgba(248, 250, 252, 0.65);
   --accent: #ff2d55;
@@ -27,7 +31,8 @@ body {
   overflow: hidden;
   background: var(--bg);
   color: var(--text);
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
   overscroll-behavior: none;
   touch-action: manipulation;
   user-select: none;
@@ -50,7 +55,7 @@ textarea {
   inset: -44px;
   background-size: cover;
   background-position: center;
-  filter: blur(48px) saturate(1.35) brightness(0.34);
+  filter: blur(56px) saturate(1.7) brightness(0.5);
   transform: translate3d(0, 0, 0) scale(1.12);
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
@@ -64,7 +69,17 @@ textarea {
   inset: 0;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(circle at 50% 25%, rgba(11, 12, 16, 0.1) 0%, rgba(11, 12, 16, 0.65) 100%);
+  background: linear-gradient(to bottom, rgba(11, 12, 16, 0.15) 0%, rgba(11, 12, 16, 0.35) 45%, rgba(11, 12, 16, 0.86) 100%);
+}
+
+.ambient-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 15% 0%, rgba(255, 45, 85, 0.22), transparent 70%),
+    radial-gradient(55% 38% at 95% 8%, rgba(255, 107, 53, 0.16), transparent 70%);
 }
 
 /* Pairing View */
@@ -82,13 +97,13 @@ textarea {
 .pair-card {
   width: 100%;
   max-width: 390px;
-  background: rgba(20, 22, 30, 0.85);
+  background: rgba(24, 26, 36, 0.62);
   border: 1px solid var(--card-border);
-  border-radius: 26px;
-  padding: 24px;
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+  border-radius: 30px;
+  padding: 28px 24px 24px;
+  backdrop-filter: blur(32px) saturate(1.4);
+  -webkit-backdrop-filter: blur(32px) saturate(1.4);
+  box-shadow: var(--hairline), 0 30px 80px rgba(0, 0, 0, 0.55);
 }
 
 .brand-row {
@@ -99,14 +114,16 @@ textarea {
 }
 
 .brand-logo {
-  width: 48px;
-  height: 48px;
-  border-radius: 12px;
+  width: 56px;
+  height: 56px;
+  border-radius: 16px;
+  box-shadow: 0 10px 28px rgba(255, 45, 85, 0.35);
 }
 
 .brand-row h1 {
   margin: 0;
-  font-size: 20px;
+  font-size: 22px;
+  letter-spacing: -0.02em;
 }
 
 .muted {
@@ -128,25 +145,34 @@ textarea {
 
 .pair-form input {
   width: 100%;
-  padding: 14px 16px;
-  border-radius: 14px;
+  padding: 16px;
+  border-radius: 16px;
   border: 1px solid var(--card-border);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(0, 0, 0, 0.28);
   color: var(--text);
-  font-size: 24px;
-  letter-spacing: 0.35em;
+  font-size: 26px;
+  letter-spacing: 0.3em;
   text-align: center;
-  font-weight: 600;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pair-form input:focus {
+  border-color: rgba(255, 45, 85, 0.7);
+  box-shadow: 0 0 0 4px rgba(255, 45, 85, 0.18);
 }
 
 .btn-primary {
-  padding: 14px 18px;
+  padding: 15px 18px;
   border: none;
-  border-radius: 14px;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  border-radius: 16px;
+  background: var(--grad);
   color: #fff;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 700;
+  box-shadow: 0 12px 28px rgba(255, 45, 85, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.25);
   cursor: pointer;
   transition: transform 0.15s var(--spring), opacity 0.15s ease;
 }
@@ -159,10 +185,10 @@ textarea {
 .btn-secondary {
   display: block;
   margin-top: 12px;
-  padding: 12px 18px;
-  border-radius: 14px;
+  padding: 13px 18px;
+  border-radius: 16px;
   border: 1px solid var(--card-border);
-  background: var(--card);
+  background: var(--glass);
   color: var(--text);
   font-size: 14px;
   font-weight: 600;
@@ -198,8 +224,8 @@ a.icon-btn-sm {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  padding: max(12px, env(safe-area-inset-top)) 22px max(16px, env(safe-area-inset-bottom));
-  gap: clamp(8px, 1.4svh, 14px);
+  padding: max(12px, env(safe-area-inset-top)) 22px max(22px, calc(env(safe-area-inset-bottom) + 8px));
+  gap: clamp(10px, 1.8svh, 18px);
 }
 
 .topbar {
@@ -214,13 +240,16 @@ a.icon-btn-sm {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 12px;
+  padding: 8px 14px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(20, 22, 30, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--hairline);
   border: 1px solid var(--card-border);
   color: var(--text);
-  font-size: 12px;
-  font-weight: 500;
+  font-size: 12.5px;
+  font-weight: 600;
   cursor: pointer;
   transition: transform 0.15s var(--spring);
 }
@@ -241,7 +270,14 @@ a.icon-btn-sm {
 
 .status-pill.online .dot {
   background: var(--green);
-  box-shadow: 0 0 8px var(--green);
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.22), 0 0 10px var(--green);
+  animation: dot-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes dot-pulse {
+  50% {
+    box-shadow: 0 0 0 5px rgba(34, 197, 94, 0.08), 0 0 14px var(--green);
+  }
 }
 
 .status-pill.warn .dot {
@@ -262,10 +298,13 @@ a.icon-btn-sm {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 11px;
+  padding: 8px 12px;
   border-radius: 999px;
   border: 1px solid var(--card-border);
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(20, 22, 30, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--hairline);
   color: var(--text);
   font-size: 12px;
   font-weight: 600;
@@ -281,16 +320,21 @@ a.icon-btn-sm {
   height: 18px;
   padding: 0 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.18);
   font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 .icon-btn-sm {
-  width: 32px;
-  height: 32px;
+  width: 36px;
+  height: 36px;
   border-radius: 50%;
   border: 1px solid var(--card-border);
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(20, 22, 30, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--hairline);
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -359,11 +403,13 @@ a.icon-btn-sm {
 
 .artwork-card,
 .artwork-peek {
-  width: min(74vw, 310px, 37svh);
-  height: min(74vw, 310px, 37svh);
-  border-radius: 22px;
+  width: min(80vw, 340px, 40svh);
+  height: min(80vw, 340px, 40svh);
+  border-radius: 28px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
+  background-color: rgba(255, 255, 255, 0.06);
+  background-size: cover;
+  background-position: center;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
 }
@@ -376,7 +422,7 @@ a.icon-btn-sm {
 .artwork-card {
   position: relative;
   z-index: 2;
-  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.6);
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.08);
   transform: translate3d(0, 0, 0) scale(1);
   transition: transform 0.42s var(--spring), box-shadow 0.42s ease, opacity 0.22s ease;
 }
@@ -386,10 +432,20 @@ a.icon-btn-sm {
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.38);
 }
 
+/* Blurred copy of the art fills the bars so non-square covers are never cropped */
+.artwork-card::before {
+  content: '';
+  position: absolute;
+  inset: -24px;
+  background: inherit;
+  filter: blur(26px) saturate(1.5) brightness(0.75);
+}
+
 .artwork-img {
+  position: relative;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   display: block;
   pointer-events: none;
   -webkit-user-drag: none;
@@ -422,7 +478,9 @@ a.icon-btn-sm {
   gap: 6px;
   padding: 5px 12px;
   border-radius: 999px;
-  background: rgba(11, 12, 16, 0.82);
+  background: rgba(11, 12, 16, 0.7);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.16);
   font-size: 12px;
   font-weight: 600;
@@ -475,9 +533,9 @@ a.icon-btn-sm {
 /* Track Meta */
 .meta-row {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 14px;
   flex-shrink: 0;
 }
 
@@ -488,17 +546,21 @@ a.icon-btn-sm {
 
 .track-title {
   margin: 0;
-  font-size: clamp(18px, 4.8vw, 21px);
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  white-space: nowrap;
+  font-size: clamp(19px, 5.2vw, 23px);
+  font-weight: 800;
+  letter-spacing: -0.022em;
+  line-height: 1.18;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 
 .track-artist {
-  margin: 3px 0 0;
+  margin: 4px 0 0;
   font-size: 15px;
+  font-weight: 500;
   color: var(--muted);
   white-space: nowrap;
   overflow: hidden;
@@ -512,11 +574,12 @@ a.icon-btn-sm {
 }
 
 .icon-btn {
-  width: 40px;
-  height: 40px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
-  border: none;
-  background: rgba(255, 255, 255, 0.09);
+  border: 1px solid var(--card-border);
+  background: var(--glass-strong);
+  box-shadow: var(--hairline);
   color: var(--text);
   display: inline-flex;
   align-items: center;
@@ -527,13 +590,16 @@ a.icon-btn-sm {
 
 .icon-btn-ghost {
   background: transparent;
+  border-color: transparent;
+  box-shadow: none;
   width: 34px;
   height: 34px;
 }
 
 .icon-btn.active {
-  background: rgba(255, 45, 85, 0.25);
-  color: #ff5c7c;
+  background: rgba(255, 45, 85, 0.28);
+  border-color: rgba(255, 45, 85, 0.5);
+  color: #ff6b88;
   animation: pop-bounce 0.28s var(--spring);
 }
 
@@ -560,8 +626,8 @@ a.icon-btn-sm {
 .time-row {
   display: flex;
   justify-content: space-between;
-  font-size: 11px;
-  font-weight: 500;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -583,8 +649,8 @@ a.icon-btn-sm {
   border-radius: 999px;
   background: linear-gradient(
     to right,
-    rgba(255, 255, 255, 0.92) var(--fill, 0%),
-    rgba(255, 255, 255, 0.22) var(--fill, 0%)
+    #fff var(--fill, 0%),
+    rgba(255, 255, 255, 0.2) var(--fill, 0%)
   );
   transition: height 0.15s ease;
 }
@@ -596,12 +662,12 @@ a.icon-btn-sm {
 .range-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 14px;
-  height: 14px;
-  margin-top: -4.5px;
+  width: 16px;
+  height: 16px;
+  margin-top: -5.5px;
   border-radius: 50%;
   background: #ffffff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(255, 255, 255, 0.12);
   transition: transform 0.15s var(--spring), margin-top 0.15s ease;
 }
 
@@ -636,7 +702,7 @@ a.icon-btn-sm {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 32px;
+  gap: 36px;
   flex-shrink: 0;
 }
 
@@ -655,8 +721,8 @@ a.icon-btn-sm {
 }
 
 .play-btn {
-  width: 70px;
-  height: 70px;
+  width: 76px;
+  height: 76px;
   border-radius: 50%;
   border: none;
   background: #ffffff;
@@ -664,7 +730,7 @@ a.icon-btn-sm {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 40px rgba(255, 255, 255, 0.18);
   cursor: pointer;
   transition: transform 0.15s var(--spring);
 }
@@ -696,37 +762,39 @@ a.icon-btn-sm {
 
 .bottom-bar {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: 1fr;
   gap: 10px;
   flex-shrink: 0;
 }
 
 .sheet-trigger {
   width: 100%;
-  padding: 12px 14px;
-  border-radius: 16px;
+  padding: 13px 14px;
+  border-radius: 18px;
   border: 1px solid var(--card-border);
-  background: rgba(255, 255, 255, 0.09);
+  background: rgba(20, 22, 30, 0.45);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: var(--hairline);
   color: var(--text);
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
+  font-weight: 650;
+  white-space: nowrap;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 8px;
   cursor: pointer;
   transition: transform 0.15s var(--spring), background-color 0.2s ease, border-color 0.2s ease;
 }
 
-.lock-btn.active {
-  border-color: rgba(34, 197, 94, 0.55);
-  background: rgba(34, 197, 94, 0.16);
+.sheet-trigger .lock-label {
+  flex: 1;
+  text-align: left;
 }
 
-.lock-btn.active .badge-count {
-  background: var(--green);
-  color: #052e16;
-  font-weight: 700;
+.btn-ico {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .https-banner {
@@ -775,7 +843,7 @@ a.icon-btn-sm {
 }
 
 .banner-btn.primary {
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+  background: var(--grad);
   color: #fff;
   border: none;
 }
@@ -803,9 +871,11 @@ a.icon-btn-sm {
   width: 100%;
   max-width: 460px;
   max-height: 78%;
-  background: rgba(22, 24, 33, 0.96);
-  border-top-left-radius: 26px;
-  border-top-right-radius: 26px;
+  background: rgba(24, 26, 36, 0.88);
+  backdrop-filter: blur(32px) saturate(1.4);
+  -webkit-backdrop-filter: blur(32px) saturate(1.4);
+  border-top-left-radius: 30px;
+  border-top-right-radius: 30px;
   border-top: 1px solid var(--card-border);
   padding: 10px 18px max(22px, env(safe-area-inset-bottom));
   display: flex;
@@ -870,7 +940,7 @@ a.icon-btn-sm {
   padding: 10px 12px;
   border-radius: 14px;
   border: 1px solid transparent;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.06);
   color: var(--text);
   cursor: pointer;
   flex-shrink: 0;
@@ -883,14 +953,14 @@ a.icon-btn-sm {
 }
 
 .sheet-item.active {
-  border-color: var(--accent);
+  border-color: rgba(255, 45, 85, 0.65);
   background: rgba(255, 45, 85, 0.14);
 }
 
 .sheet-thumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 8px;
+  width: 48px;
+  height: 48px;
+  border-radius: 10px;
   object-fit: cover;
   flex-shrink: 0;
   background: rgba(255, 255, 255, 0.08);
@@ -948,6 +1018,15 @@ a.icon-btn-sm {
 .toast.show {
   opacity: 1;
   transform: translate3d(-50%, 0, 0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Responsive Landscape Layout (phones rotated horizontally) */

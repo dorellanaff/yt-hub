@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YT Hub — Política de privacidad</title>
+    <link rel="icon" href="/favicon-32.png" type="image/png" />
+    <style>
+      body { margin: 0; background: #0b0c10; color: #e8eaf0; font: 16px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      main { max-width: 720px; margin: 0 auto; padding: 40px 22px 80px; }
+      h1 { font-size: 28px; margin: 0 0 4px; }
+      h2 { font-size: 18px; margin: 32px 0 6px; }
+      p, li { color: #c9ccd6; }
+      .muted { color: #8b90a0; font-size: 14px; }
+      a { color: #ff6b88; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>Política de privacidad de YT Hub</h1>
+      <p class="muted">Última actualización: 18 de diciembre de 2026 · Last updated: December 18, 2026</p>
+
+      <h2>Qué hace YT Hub</h2>
+      <p>YT Hub es una extensión de navegador y una aplicación web (PWA) que te permiten controlar YouTube y YouTube Music de tu computadora desde otro dispositivo tuyo, por ejemplo tu celular.</p>
+
+      <h2>Qué datos se procesan</h2>
+      <ul>
+        <li><b>Estado de reproducción</b> de las pestañas de YouTube / YouTube Music que tienes abiertas: título, artista, portada, duración, posición, volumen, cola y título de la pestaña. La extensión lo lee solo en youtube.com y music.youtube.com.</li>
+        <li><b>Comandos</b> que envías desde tu dispositivo (reproducir, pausar, siguiente, volumen, etc.).</li>
+        <li><b>Credenciales de emparejamiento</b>: un identificador de sala y tokens aleatorios. Los tokens se guardan en el servidor únicamente como hash SHA-256.</li>
+      </ul>
+
+      <h2>Cómo se transmiten</h2>
+      <p>El estado y los comandos viajan cifrados (WSS/HTTPS) a través de un servicio de retransmisión (Cloudflare Workers) que solo reenvía mensajes entre tu extensión y tus dispositivos emparejados. <b>No se almacena</b> historial de reproducción: el último estado se conserva solo en memoria mientras la conexión está activa y se descarta al cerrarse. En disco únicamente se guardan el identificador de la sala, los hashes de los tokens de tus dispositivos y, durante 5 minutos, el código de emparejamiento.</p>
+
+      <h2>Qué NO hacemos</h2>
+      <ul>
+        <li>No vendemos ni compartimos datos con terceros.</li>
+        <li>No usamos los datos para publicidad, perfiles ni analítica.</li>
+        <li>No leemos tu historial de navegación ni páginas fuera de YouTube / YouTube Music.</li>
+        <li>No recopilamos nombre, correo ni ningún dato personal identificable.</li>
+      </ul>
+
+      <h2>Almacenamiento local</h2>
+      <p>La extensión guarda en el almacenamiento local de tu navegador la información de emparejamiento. La PWA guarda su token de sesión en el almacenamiento local del dispositivo. Puedes borrarlos en cualquier momento con «Desvincular todos los dispositivos» o desinstalando la extensión.</p>
+
+      <h2>Contacto</h2>
+      <p>Para consultas sobre privacidad, abre un issue en el repositorio del proyecto o escribe al desarrollador por el contacto indicado en la ficha de la Chrome Web Store.</p>
+
+      <h2>English summary</h2>
+      <p>YT Hub only reads the playback state of your own YouTube / YouTube Music tabs and relays it, encrypted, to your own paired devices through a stateless relay. Nothing is sold, shared, stored as history, or used for advertising or analytics. Pairing tokens are stored server-side only as SHA-256 hashes. You can revoke every device at any time from the extension popup.</p>
+    </main>
+  </body>
+</html>

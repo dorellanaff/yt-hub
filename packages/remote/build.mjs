@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import zlib from 'node:zlib';
 import { zipSync } from 'fflate';
 import esbuild from 'esbuild';
 
@@ -11,87 +10,11 @@ const distDir = path.join(root, 'dist');
 
 fs.mkdirSync(distDir, { recursive: true });
 
-function crc32(buf) {
-  let c = 0xffffffff;
-  for (let i = 0; i < buf.length; i++) {
-    c ^= buf[i];
-    for (let k = 0; k < 8; k++) {
-      c = (c >>> 1) ^ (c & 1 ? 0xedb88320 : 0);
-    }
-  }
-  return (c ^ 0xffffffff) >>> 0;
-}
 
-function pngChunk(type, data) {
-  const len = Buffer.alloc(4);
-  len.writeUInt32BE(data.length, 0);
-  const typeBuf = Buffer.from(type, 'ascii');
-  const crcBuf = Buffer.alloc(4);
-  crcBuf.writeUInt32BE(crc32(Buffer.concat([typeBuf, data])), 0);
-  return Buffer.concat([len, typeBuf, data, crcBuf]);
-}
-
-function generateIconPng(size) {
-  const raw = Buffer.alloc((size * 4 + 1) * size);
-  const cx = size / 2;
-  const cy = size / 2;
-  const r = size * 0.36;
-
-  for (let y = 0; y < size; y++) {
-    const rowStart = y * (size * 4 + 1);
-    raw[rowStart] = 0;
-    for (let x = 0; x < size; x++) {
-      const idx = rowStart + 1 + x * 4;
-      const dx = x + 0.5 - cx;
-      const dy = y + 0.5 - cy;
-      const dist = Math.hypot(dx, dy);
-      const nx = dx / r;
-      const ny = dy / r;
-      const inPlay = nx >= -0.26 && nx <= 0.46 && Math.abs(ny) <= (0.46 - nx) * 0.62;
-
-      if (dist <= r) {
-        if (inPlay) {
-          raw[idx] = 255;
-          raw[idx + 1] = 255;
-          raw[idx + 2] = 255;
-          raw[idx + 3] = 255;
-        } else {
-          const t = (x + y) / (2 * size);
-          raw[idx] = 255;
-          raw[idx + 1] = Math.round(45 + t * 62);
-          raw[idx + 2] = Math.round(85 - t * 32);
-          raw[idx + 3] = 255;
-        }
-      } else {
-        raw[idx] = 11;
-        raw[idx + 1] = 12;
-        raw[idx + 2] = 16;
-        raw[idx + 3] = 255;
-      }
-    }
-  }
-
-  const ihdr = Buffer.alloc(13);
-  ihdr.writeUInt32BE(size, 0);
-  ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8;
-  ihdr[9] = 6;
-  const idat = zlib.deflateSync(raw);
-
-  return Buffer.concat([
-    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    pngChunk('IHDR', ihdr),
-    pngChunk('IDAT', idat),
-    pngChunk('IEND', Buffer.alloc(0))
-  ]);
-}
-
-fs.writeFileSync(path.join(distDir, 'icon-192.png'), generateIconPng(192));
-fs.writeFileSync(path.join(distDir, 'icon-512.png'), generateIconPng(512));
 
 // The local bridge serves /silence.wav dynamically; on static hosting (Vercel) we ship the file.
 // -90 dBFS alternating LSB keeps the iOS AVAudioSession active while remaining inaudible.
-function buildSilenceWav(seconds = 10) {
+function buildSilenceWav(seconds = 2) {
   const sampleRate = 8000;
   const numSamples = sampleRate * seconds;
   const dataSize = numSamples * 2;
@@ -130,7 +53,10 @@ await esbuild.build({
   outfile: path.join(distDir, 'remote.js')
 });
 
-for (const file of ['index.html', 'extension.html', '404.html', 'styles.css', 'manifest.webmanifest', 'icon.svg', 'sw.js']) {
+for (const file of [
+  'index.html', 'extension.html', '404.html', 'privacy.html', 'styles.css', 'manifest.webmanifest', 'sw.js',
+  'icon.svg', 'icon-192.png', 'icon-512.png', 'icon-maskable-512.png', 'apple-touch-icon.png', 'favicon-32.png'
+]) {
   fs.copyFileSync(path.join(srcDir, file), path.join(distDir, file));
 }
 

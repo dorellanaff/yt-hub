@@ -13,13 +13,14 @@
     <meta name="theme-color" content="#0b0c10" />
     <title>YT Hub Remote</title>
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/icon-192.png" type="image/png" />
-    <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png" />
-    <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <div id="ambient-bg" class="ambient-bg" aria-hidden="true"></div>
+    <div class="ambient-glow" aria-hidden="true"></div>
     <div class="ambient-vignette" aria-hidden="true"></div>
 
     <!-- Pairing View -->
@@ -29,7 +30,7 @@
           <img src="/icon.svg" alt="YT Hub" class="brand-logo" />
           <div>
             <h1>YT Hub Remote</h1>
-            <p class="muted">Conecta tu iPhone con Chrome</p>
+            <p class="muted">Conecta tu celular con tu navegador</p>
           </div>
         </div>
         <form id="pair-form" class="pair-form">
@@ -195,12 +196,9 @@
         </div>
 
         <div id="bottom-bar" class="bottom-bar">
-          <button id="lock-mode-btn" class="sheet-trigger lock-btn" type="button" aria-pressed="false">
-            <span class="lock-label">Pantalla bloqueada</span>
-            <span id="lock-mode-badge" class="badge-count">OFF</span>
-          </button>
           <button id="queue-btn" class="sheet-trigger" type="button">
-            <span>Cola</span>
+            <svg class="btn-ico" viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="7" x2="20" y2="7" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="17" x2="13" y2="17" /></svg>
+            <span class="lock-label">Cola</span>
             <span id="queue-count" class="badge-count">0</span>
           </button>
         </div>

@@ -1,25 +1,33 @@
 {
   "manifest_version": 3,
-  "name": "YT Hub",
-  "version": "0.1.0",
-  "description": "Controla YouTube y YouTube Music desde Chrome o desde tu iPhone.",
-  "permissions": ["tabs", "scripting", "storage", "alarms"],
+  "name": "__MSG_extName__",
+  "short_name": "YT Hub",
+  "version": "1.0.0",
+  "description": "__MSG_extDesc__",
+  "default_locale": "es",
+  "minimum_chrome_version": "110",
+  "homepage_url": "https://yt-hub-navy.vercel.app",
+  "permissions": [
+    "scripting",
+    "storage",
+    "alarms"
+  ],
   "host_permissions": [
     "https://music.youtube.com/*",
-    "https://www.youtube.com/*",
-    "http://127.0.0.1/*",
-    "http://localhost/*"
+    "https://www.youtube.com/*"
   ],
   "icons": {
     "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
   },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "YT Hub",
+    "default_title": "__MSG_actionTitle__",
     "default_icon": {
       "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
       "48": "icons/icon48.png",
       "128": "icons/icon128.png"
     }
@@ -30,8 +38,13 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://music.youtube.com/*", "https://www.youtube.com/*"],
-      "js": ["content-script.js"],
+      "matches": [
+        "https://music.youtube.com/*",
+        "https://www.youtube.com/*"
+      ],
+      "js": [
+        "content-script.js"
+      ],
       "run_at": "document_idle"
     }
   ]

@@ -87,8 +87,6 @@ const volumeSlider = $<HTMLInputElement>('volume-slider');
 const volumePct = $<HTMLSpanElement>('volume-pct');
 
 const bottomBar = $<HTMLDivElement>('bottom-bar');
-const lockModeBtn = $<HTMLButtonElement>('lock-mode-btn');
-const lockModeBadge = $<HTMLSpanElement>('lock-mode-badge');
 const queueBtn = $<HTMLButtonElement>('queue-btn');
 const queueCount = $<HTMLSpanElement>('queue-count');
 
@@ -121,11 +119,16 @@ let adjacentThumbs: { prev: string | null; next: string | null } = { prev: null,
 
 const mediaSessionBridge = new IOSMediaSessionBridge(
   (action, value) => sendCommand(action, value),
-  (msg) => {
-    refreshLockUi();
-    showToast(msg);
+  () => {
+    // background playback is always on; no notice needed
   }
 );
+
+// Background / lock-screen playback is always on. iOS only grants the audio session inside a
+// user gesture, so arm it on the first tap anywhere (and re-arm after an interruption).
+const armBackgroundAudio = (): void => mediaSessionBridge.ensureEnabledOnGesture(latestSnapshot?.player ?? null);
+document.addEventListener('touchend', armBackgroundAudio, { capture: true, passive: true });
+document.addEventListener('click', armBackgroundAudio, { capture: true });
 
 const tabsSheetCtrl = new BottomSheetController({
   backdrop: tabsSheet,
@@ -175,6 +178,7 @@ new CoverSwipeController({
     if (peekThumb && artwork.getAttribute('src') !== peekThumb) {
       artwork.src = peekThumb;
       ambientBg.style.backgroundImage = `url("${peekThumb}")`;
+      artworkCard.style.backgroundImage = `url("${peekThumb}")`;
     }
     sendCommand(dir === 'left' ? 'next' : 'previous');
   },
@@ -197,12 +201,6 @@ new CoverSwipeController({
   }
 });
 
-function refreshLockUi(): void {
-  const enabled = mediaSessionBridge.isEnabled();
-  lockModeBtn.classList.toggle('active', enabled);
-  lockModeBtn.setAttribute('aria-pressed', String(enabled));
-  lockModeBadge.textContent = enabled ? 'ON' : 'OFF';
-}
 
 function showToast(message: string): void {
   toastEl.textContent = message;
@@ -263,12 +261,20 @@ function updateArtworkPeeks(player: PlayerState): void {
     next: nextItem?.thumbnail || null
   };
 
-  artworkPrevImg.src = prevItem?.thumbnail || '/icon.svg';
   artworkPrevLabel.textContent = prevItem?.title || 'Anterior';
-
-  artworkNextImg.src = nextItem?.thumbnail || '/icon.svg';
   artworkNextLabel.textContent = nextItem?.title || 'Siguiente';
+  peeksLoaded = false; // neighbour covers are fetched lazily, on the first touch of the cover
 }
+
+let peeksLoaded = false;
+function loadPeeks(): void {
+  if (peeksLoaded) return;
+  peeksLoaded = true;
+  artworkPrevImg.src = adjacentThumbs.prev || '/icon.svg';
+  artworkNextImg.src = adjacentThumbs.next || '/icon.svg';
+}
+artworkStage.addEventListener('pointerdown', loadPeeks, { passive: true });
+artworkStage.addEventListener('touchstart', loadPeeks, { passive: true });
 
 function renderSnapshot(snapshot: HubSnapshot): void {
   latestSnapshot = snapshot;
@@ -308,6 +314,7 @@ function renderSnapshot(snapshot: HubSnapshot): void {
   if (artwork.getAttribute('src') !== artSrc) {
     artwork.src = artSrc;
     ambientBg.style.backgroundImage = player.thumbnail ? `url("${player.thumbnail}")` : '';
+    artworkCard.style.backgroundImage = player.thumbnail ? `url("${player.thumbnail}")` : '';
   }
 
   artworkCard.classList.toggle('is-paused', !player.isPlaying);
@@ -707,7 +714,6 @@ pairForm.addEventListener('submit', async (e) => {
 unpairBtn.addEventListener('click', () => {
   triggerHaptic(10);
   mediaSessionBridge.disable();
-  refreshLockUi();
   clearSession();
   stopPing();
   if (ws) {
@@ -808,21 +814,6 @@ tabsBtn.addEventListener('click', () => {
   tabsSheetCtrl.open();
 });
 
-lockModeBtn.addEventListener('click', () => {
-  triggerHaptic(10);
-  if (!mediaSessionBridge.isSupported()) {
-    showToast('Pantalla bloqueada requiere HTTPS y un navegador compatible');
-    return;
-  }
-  if (mediaSessionBridge.isEnabled()) {
-    mediaSessionBridge.disable();
-    refreshLockUi();
-  } else {
-    // Must run synchronously inside the click so iOS grants the audio session.
-    mediaSessionBridge.ensureEnabledOnGesture(latestSnapshot?.player ?? null);
-  }
-});
-
 queueBtn.addEventListener('click', () => {
   triggerHaptic(8);
   queueSheetCtrl.open();
@@ -871,7 +862,7 @@ document.addEventListener('visibilitychange', () => {
 // Smooth progress interpolation between WebSocket snapshots
 window.setInterval(() => {
   const player = latestSnapshot?.player;
-  if (!player || !player.isPlaying || isSeeking) return;
+  if (document.hidden || !player || !player.isPlaying || isSeeking) return;
   const estimated = getEstimatedTime(player);
   if (Number.isFinite(estimated)) {
     seekSlider.value = String(Math.floor(estimated));
@@ -897,7 +888,7 @@ if (CLOUD) {
     pinInput.value = norm.length > 4 ? `${norm.slice(0, 4)}-${norm.slice(4)}` : norm;
   });
   const hint = document.querySelector<HTMLParagraphElement>('.pair-card .hint');
-  if (hint) hint.textContent = 'Abre la extensión → pestaña iPhone QR → Generar código. También puedes escanear el QR.';
+  if (hint) hint.textContent = 'Abre la extensión → pestaña Dispositivos → Generar código. También puedes escanear el QR.';
 }
 
 bootstrap();

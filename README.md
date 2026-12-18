@@ -66,7 +66,7 @@ npm run build
 
 ### 4. Emparejar
 
-1. Popup de la extensión → pestaña **iPhone QR** → **Generar código** (válido 5 min, un solo uso, 5 intentos fallidos lo queman).
+1. Popup de la extensión → pestaña **Dispositivos** → **Generar código** (válido 5 min, un solo uso, 5 intentos fallidos lo queman).
 2. En el teléfono / otro navegador escanea el QR o abre la PWA e ingresa `XXXX-XXXX`.
 3. El dispositivo guarda un token propio y reconecta solo. **Desvincular todos** en el popup revoca todos los dispositivos al instante.
 
@@ -95,7 +95,7 @@ npm start
 El servidor mostrará en terminal:
 - La URL local de tu red Wi-Fi (y Tailscale si está activo).
 - Un **código QR** y un **PIN de 6 dígitos**.
-- También puedes ver el código QR y el PIN en la pestaña **iPhone QR** dentro del popup de la extensión de Chrome.
+- También puedes ver el código QR y el PIN en la pestaña **Dispositivos** dentro del popup de la extensión de Chrome.
 
 ### 3. Conectar tu iPhone
 

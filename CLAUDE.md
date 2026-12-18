@@ -26,8 +26,8 @@ Variables en Vercel: `RELAY_URL` (Production/Preview/Development). El build de l
 - `shared`: tipos y protocolo (WebSocket local + protocolo del relay: alfabeto del código, TTL, close code 4001, helpers de código).
 - `relay`: Cloudflare Worker + `RoomDO` (Durable Object con SQLite, WebSocket Hibernation, un room por extensión).
   - Rutas: `POST /api/rooms`, `POST /api/rooms/:id/code`, `POST /api/pair`, `GET /api/rooms/:id/session|status`, `POST /api/rooms/:id/revoke`, `GET /ws?room=&role=&token=`, `/health`.
-- `extension`: MV3 (Chromium) + build MV2 experimental para Firefox. Salidas `dist/` y `dist-firefox/`. Popup con pestaña "iPhone QR" (generar código, QR, desvincular todos). **No hay sección "Avanzado"**: las URLs quedan fijas en el build.
-- `remote`: PWA nativa (esbuild; `gestures.ts`: swipe en portada = anterior/siguiente, swipe-up en barra inferior abre cola; `sw.js` cachea shell `yt-hub-shell-v1`). Bundle `remote.js` (NO llamarlo `app.js`: Vercel lo toma por entrypoint Node y devuelve 500). Genera `silence.wav` y los zips de la extensión en `dist/`. Páginas: `index.html`, `extension.html`, `404.html`.
+- `extension`: MV3 (Chromium) + build MV2 experimental para Firefox. Salidas `dist/` y `dist-firefox/`. Popup con pestaña "Dispositivos" (generar código, QR, desvincular todos). Íconos y logo: `scripts/logo.mjs` + `scripts/make-icons.mjs` (resvg) generan los PNG versionados (`extension/src/icons`, `remote/src/icon-*.png`, `store/`); los builds solo los copian. Publicación en Web Store: `store/PUBLICAR.md`. **No hay sección "Avanzado"**: las URLs quedan fijas en el build.
+- `remote`: PWA nativa (esbuild; `gestures.ts`: swipe en portada = anterior/siguiente, swipe-up en barra inferior abre cola; `sw.js` cachea shell `yt-hub-shell-v2`). Bundle `remote.js` (NO llamarlo `app.js`: Vercel lo toma por entrypoint Node y devuelve 500). Genera `silence.wav` y los zips de la extensión en `dist/`. Páginas: `index.html`, `extension.html`, `privacy.html` (política para la Web Store), `404.html`. El audio silencioso de pantalla bloqueada se activa solo en el primer toque (ya no hay botón). iOS no permite leer los botones físicos de volumen desde una web: el volumen se controla con el slider.
 - `server`: puente local HTTP+WS (modo red local, **legado**; la extensión ya no lo usa). Sirve `404.html` con status 404.
 
 ## Comandos
@@ -78,3 +78,4 @@ Durable Objects: 100k req/día, 13.000 GB-s/día, mensajes WS entrantes cuentan 
 - Cuenta GitHub personal `dorellanaff` (nunca `gh auth switch`; usar `GH_TOKEN=$(gh auth token -u dorellanaff) gh ...`). SSH: anteponer `export SSH_AUTH_SOCK=/tmp/ssh-agent-claude.sock;` y nunca pedir la passphrase.
 - Commits/PRs: sin menciones a Claude/IA ni `Co-Authored-By`; solo el cambio técnico.
 - Mantener `CLAUDE.md` y `GEMINI.md` idénticos.
+- Tras **cada cambio**: correr `npm run build` con `RELAY_URL`/`REMOTE_URL` (empaqueta extensión + zips + PWA con lo último; el orden de workspaces ya garantiza extensión antes que remote), commit y `git push origin main` (Vercel despliega solo desde `main`). Sin esperar a que lo pida cada vez.
