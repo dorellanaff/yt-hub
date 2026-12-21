@@ -100,6 +100,7 @@ let cloudLinkUrl = '';
 let codeExpiresAt = 0;
 
 let currentSnapshot: HubSnapshot | null = null;
+let commandErrorUntil = 0;
 let currentServerUrl = 'http://127.0.0.1:4242';
 let currentPrimaryUrl = '';
 let isSeeking = false;
@@ -209,7 +210,9 @@ function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
 
   bridgeDot.className = `dot ${serverConnected ? 'online' : 'offline'}`;
   const where = connectionMode === 'cloud' ? 'Relay en la nube' : 'Puente local';
-  bridgeStatus.textContent = serverConnected ? 'Conectado' : 'Sin conexión';
+  if (Date.now() >= commandErrorUntil) {
+    bridgeStatus.textContent = serverConnected ? 'Conectado' : 'Sin conexión';
+  }
   bridgeDot.parentElement?.setAttribute(
     'title',
     serverConnected
@@ -334,21 +337,28 @@ async function refreshSnapshot(): Promise<void> {
 }
 
 async function sendCommand(action: CommandAction, value?: number, tabId?: number): Promise<void> {
-  const res = (await chrome.runtime.sendMessage({
-    type: 'popup:command',
-    command: {
-      type: 'command',
-      action,
-      value,
-      tabId: tabId ?? currentSnapshot?.activeTabId ?? undefined
-    }
-  })) as { snapshot?: HubSnapshot; result?: { ok: boolean; error?: string } };
+  let res: { snapshot?: HubSnapshot; result?: { ok: boolean; error?: string } } | undefined;
+  try {
+    res = (await chrome.runtime.sendMessage({
+      type: 'popup:command',
+      command: {
+        type: 'command',
+        action,
+        value,
+        tabId: tabId ?? currentSnapshot?.activeTabId ?? undefined
+      }
+    })) as { snapshot?: HubSnapshot; result?: { ok: boolean; error?: string } };
+  } catch (err) {
+    res = { result: { ok: false, error: err instanceof Error ? err.message : String(err) } };
+  }
 
   if (res?.snapshot) {
     renderSnapshot(res.snapshot, res.snapshot.extensionConnected);
   }
   if (res?.result && !res.result.ok && res.result.error) {
-    // Was silently swallowed: a dead tab looked like a dead button.
+    // Was silently swallowed: a dead tab looked like a dead button. Kept for
+    // 4s so the 1s snapshot refresh doesn't overwrite it instantly.
+    commandErrorUntil = Date.now() + 4000;
     bridgeStatus.textContent = `Error: ${res.result.error}`;
     bridgeDot.className = 'dot offline';
   }

@@ -377,8 +377,16 @@ function showRemoteView(): void {
 }
 
 /** Commands tapped while the socket is reconnecting (mobile/iOS routinely drops
- *  it): queued and flushed on open instead of silently vanishing. */
-let pendingCommands: RemoteToServerMessage[] = [];
+ *  it): queued and flushed on open instead of silently vanishing. Entries expire
+ *  after 10s and are tagged with the room they were meant for: replaying a stale
+ *  `toggle` minutes later (or on another computer) would act on the wrong state. */
+interface PendingCommand {
+  msg: RemoteToServerMessage;
+  at: number;
+  room: string;
+}
+let pendingCommands: PendingCommand[] = [];
+const COALESCE_ACTIONS = new Set(['seek', 'setVolume', 'toggle', 'toggleMute', 'toggleShuffle', 'toggleRepeat']);
 
 function sendMessage(msg: RemoteToServerMessage): void {
   if (ws && ws.readyState === WebSocket.OPEN) {
@@ -386,11 +394,13 @@ function sendMessage(msg: RemoteToServerMessage): void {
     return;
   }
   if (msg.type !== 'command') return;
-  if (msg.action === 'seek' || msg.action === 'setVolume') {
-    // Only the latest intermediate value matters.
-    pendingCommands = pendingCommands.filter((m) => !(m.type === 'command' && m.action === msg.action));
+  if (COALESCE_ACTIONS.has(msg.action)) {
+    // Only the latest tap/value matters; a queued toggle + this toggle = no-op flash.
+    pendingCommands = pendingCommands.filter((p) => !(p.msg.type === 'command' && p.msg.action === msg.action));
   }
-  if (pendingCommands.length < 20) pendingCommands.push(msg);
+  if (pendingCommands.length < 20) {
+    pendingCommands.push({ msg, at: Date.now(), room: currentRoom ?? 'local' });
+  }
 }
 
 function sendCommand(action: CommandAction, value?: number, tabId?: number): void {
@@ -645,7 +655,12 @@ function connectWebSocket(token: string): void {
     sendMessage({ type: 'remote:requestSnapshot' });
     const queued = pendingCommands;
     pendingCommands = [];
-    for (const msg of queued) socket.send(JSON.stringify(msg));
+    const now = Date.now();
+    for (const p of queued) {
+      if (now - p.at > 10_000) continue; // stale tap: state has moved on
+      if (p.room !== (currentRoom ?? 'local')) continue; // queued for another computer
+      socket.send(JSON.stringify(p.msg));
+    }
     startPing(socket);
   };
 
@@ -716,6 +731,7 @@ function stopPing(): void {
 
 /** Forgets the active computer (the others stay paired). */
 function clearSession(): void {
+  pendingCommands = [];
   removeDevice(currentRoom ?? 'local');
   localStorage.removeItem(TOKEN_STORAGE_KEY);
   localStorage.removeItem(ROOM_STORAGE_KEY);
@@ -738,6 +754,7 @@ function activateDevice(id: string): void {
   const device = loadDevices().find((d) => d.id === id);
   if (!device) return;
   saveSession(device.token, id === 'local' ? null : id);
+  pendingCommands = []; // queued taps were meant for the previous computer
   latestSnapshot = null;
   lastTabsKey = '__init__';
   lastQueueKey = '__init__';

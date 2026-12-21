@@ -310,36 +310,58 @@ function findPwaTab(site: 'ytmusic' | 'youtube', preferredTabId?: number): numbe
   return null;
 }
 
+interface SendResult<T> {
+  value?: T;
+  error?: string;
+}
+
+function errorText(err: unknown): string {
+  return err instanceof Error ? err.message : String(err);
+}
+
 /**
- * Sends a message to a tab's content script, injecting it and retrying once on
- * failure. Without this, commands silently died on tabs opened before install /
- * before an extension reload (orphaned script), discarded tabs, or while the
- * script was not ready yet — the first click did nothing, the second worked.
+ * Sends a message to a tab's content script, injecting it and retrying once —
+ * but ONLY when nobody received the message ("Receiving end does not exist").
+ * Other failures (e.g. "message port closed" mid-navigation) may mean the
+ * command already executed and only the response was lost: re-sending a
+ * non-idempotent toggle/next would double-apply it, so those are not retried.
+ * Without injection retry, commands died on tabs opened before install /
+ * before an extension reload (orphaned script) or discarded tabs.
  */
-async function sendToTab<T>(tabId: number, message: unknown): Promise<T | undefined> {
+async function sendToTab<T>(tabId: number, message: unknown): Promise<SendResult<T>> {
   try {
-    return (await chrome.tabs.sendMessage(tabId, message)) as T | undefined;
-  } catch {
+    return { value: (await chrome.tabs.sendMessage(tabId, message)) as T | undefined };
+  } catch (err) {
+    const firstError = errorText(err);
+    if (!/receiving end does not exist|could not establish connection/i.test(firstError)) {
+      return { error: firstError };
+    }
     try {
       await chrome.scripting.executeScript({ target: { tabId }, files: ['content-script.js'] });
     } catch {
-      return undefined;
+      return { error: firstError };
     }
     try {
-      return (await chrome.tabs.sendMessage(tabId, message)) as T | undefined;
-    } catch {
-      return undefined;
+      return { value: (await chrome.tabs.sendMessage(tabId, message)) as T | undefined };
+    } catch (err2) {
+      return { error: errorText(err2) };
     }
   }
 }
 
-/** Preferred tab if still known; otherwise refresh and fall back to the active/playing one. */
-async function resolveCommandTabId(preferred?: number): Promise<number | null> {
+/**
+ * Preferred tab if still known; otherwise refresh. Falls back to the
+ * active/playing tab only when `strict` is false: tab-relative actions
+ * (seek to absolute time, like, queue index…) must never silently run on a
+ * different tab than the one the user was looking at.
+ */
+async function resolveCommandTabId(preferred?: number, strict = false): Promise<number | null> {
   if (typeof preferred === 'number' && tabStates.has(preferred)) return preferred;
   if (tabStates.size === 0 || typeof preferred === 'number') {
     await refreshAllTabs();
     if (typeof preferred === 'number' && tabStates.has(preferred)) return preferred;
   }
+  if (strict && typeof preferred === 'number') return null;
   return chooseActiveTabId();
 }
 
@@ -349,22 +371,27 @@ async function handleSearch(command: RemoteCommand): Promise<{ ok: boolean; erro
   const site: SiteKind = command.site === 'youtube' ? 'youtube' : 'ytmusic';
   const payload: SearchResultsPayload = { query, site, results: [] };
   // La API de YouTube rechaza (403) las llamadas desde el service worker: se hace desde una pestaña del sitio.
-  let tabId: number | null = null;
-  for (const c of [command.tabId, activeTabId, ...tabStates.keys()]) {
-    if (typeof c === 'number' && tabStates.get(c)?.site === site) {
-      tabId = c;
-      break;
+  const pickSearchTab = (): number | null => {
+    for (const c of [command.tabId, activeTabId, ...tabStates.keys()]) {
+      if (typeof c === 'number' && tabStates.get(c)?.site === site) return c;
     }
+    return null;
+  };
+  let tabId = pickSearchTab();
+  if (tabId === null) {
+    await refreshAllTabs();
+    tabId = pickSearchTab();
   }
   if (tabId === null) {
     payload.error = `Abre ${site === 'ytmusic' ? 'YT Music' : 'YouTube'} en el navegador`;
   } else {
-    const res = await sendToTab<{ ok: boolean; error?: string; results?: SearchResultsPayload['results'] }>(tabId, {
+    const out = await sendToTab<{ ok: boolean; error?: string; results?: SearchResultsPayload['results'] }>(tabId, {
       type: 'bg:command',
       command: { ...command, query, tabId }
     });
+    const res = out.value;
     if (res?.ok) payload.results = res.results ?? [];
-    else payload.error = res?.error ?? 'Sin respuesta de la pestaña';
+    else payload.error = res?.error ?? out.error ?? 'Sin respuesta de la pestaña';
   }
   if (ws?.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'ext:searchResults', payload }));
@@ -381,23 +408,26 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
     const site: SiteKind = command.site === 'youtube' ? 'youtube' : 'ytmusic';
     const origin = site === 'ytmusic' ? 'https://music.youtube.com' : 'https://www.youtube.com';
     // Prefiere una pestaña del mismo sitio (la indicada, la activa o cualquiera).
-    let tabId: number | null = null;
-    const candidates = [command.tabId, activeTabId, ...tabStates.keys()];
-    for (const c of candidates) {
-      if (typeof c === 'number' && tabStates.get(c)?.site === site) {
-        tabId = c;
-        break;
+    const pickPlayTab = (): number | null => {
+      for (const c of [command.tabId, activeTabId, ...tabStates.keys()]) {
+        if (typeof c === 'number' && tabStates.get(c)?.site === site) return c;
       }
+      return null;
+    };
+    let tabId = pickPlayTab();
+    if (tabId === null) {
+      await refreshAllTabs();
+      tabId = pickPlayTab();
     }
     if (tabId === null) {
       await chrome.tabs.create({ url: `${origin}/watch?v=${id}` });
       return { ok: true };
     }
-    const res = await sendToTab<{ ok: boolean; error?: string }>(tabId, {
+    const out = await sendToTab<{ ok: boolean; error?: string }>(tabId, {
       type: 'bg:command',
       command: { ...command, tabId }
     });
-    return res ?? { ok: false, error: 'Sin respuesta de la pestaña' };
+    return out.value ?? { ok: false, error: out.error ?? 'Sin respuesta de la pestaña' };
   }
 
   if (command.action === 'navigate') {
@@ -428,11 +458,11 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Error al navegar en la PWA' };
     }
-    const res = await sendToTab<{ ok: boolean; error?: string }>(pwaTabId, {
+    const out = await sendToTab<{ ok: boolean; error?: string }>(pwaTabId, {
       type: 'bg:command',
       command: { ...command, tabId: pwaTabId }
     });
-    return res ?? { ok: false, error: 'Sin respuesta de la PWA' };
+    return out.value ?? { ok: false, error: out.error ?? 'Sin respuesta de la PWA' };
   }
 
   if (command.action === 'selectTab') {
@@ -448,21 +478,45 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
 
   // The remote always sends the tabId from its last snapshot, which goes stale
   // when tabs are closed/reused: re-resolve instead of messaging a dead tab.
-  const targetTabId = await resolveCommandTabId(command.tabId ?? activeTabId ?? undefined);
+  // Transport actions may fall back to the playing tab; tab-relative ones
+  // (seek/like/queue/shuffle/repeat) must error instead of acting elsewhere.
+  const strictTab = ['seek', 'like', 'dislike', 'toggleShuffle', 'toggleRepeat', 'playQueueIndex'].includes(
+    command.action
+  );
+  const preferredTab = command.tabId ?? activeTabId ?? undefined;
+  const targetTabId = await resolveCommandTabId(preferredTab, strictTab);
   if (targetTabId === null) {
-    return { ok: false, error: 'No hay pestañas de YouTube o YT Music abiertas' };
+    return {
+      ok: false,
+      error: strictTab ? 'Pestaña no encontrada' : 'No hay pestañas de YouTube o YT Music abiertas'
+    };
   }
 
   if (command.action === 'focusTab') {
-    await focusWindowTab(targetTabId);
-    return { ok: true };
+    try {
+      await focusWindowTab(targetTabId);
+      return { ok: true };
+    } catch (err) {
+      return { ok: false, error: errorText(err) };
+    }
   }
 
-  const res = await sendToTab<{ ok: boolean; error?: string }>(targetTabId, {
+  let out = await sendToTab<{ ok: boolean; error?: string }>(targetTabId, {
     type: 'bg:command',
     command: { ...command, tabId: targetTabId }
   });
-  return res ?? { ok: false, error: 'Sin respuesta de la pestaña' };
+  if (!out.value && !strictTab) {
+    // Known-but-dead tab: refresh once and retry on a DIFFERENT tab only.
+    await refreshAllTabs();
+    const retryTabId = chooseActiveTabId();
+    if (retryTabId !== null && retryTabId !== targetTabId) {
+      out = await sendToTab<{ ok: boolean; error?: string }>(retryTabId, {
+        type: 'bg:command',
+        command: { ...command, tabId: retryTabId }
+      });
+    }
+  }
+  return out.value ?? { ok: false, error: out.error ?? 'Sin respuesta de la pestaña' };
 }
 
 function scheduleReconnect(): void {
@@ -510,18 +564,15 @@ function connectWebSocket(): void {
       } else if (msg.type === 'srv:requestState') {
         refreshAllTabs().then(() => sendStateToServer(true));
       } else if (msg.type === 'srv:command') {
-        handleCommand(msg.command).then((result) => {
+        const reply = (ok: boolean, error?: string): void => {
           if (ws?.readyState === WebSocket.OPEN) {
-            ws.send(
-              JSON.stringify({
-                type: 'ext:commandResult',
-                id: msg.command.id,
-                ok: result.ok,
-                error: result.error
-              })
-            );
+            ws.send(JSON.stringify({ type: 'ext:commandResult', id: msg.command.id, ok, error }));
           }
-        });
+        };
+        handleCommand(msg.command).then(
+          (result) => reply(result.ok, result.error),
+          (err) => reply(false, errorText(err))
+        );
       }
     } catch {
       // ignore malformed messages
@@ -572,13 +623,21 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === 'popup:command') {
-    handleCommand(message.command as RemoteCommand).then((result) => {
-      setTimeout(() => {
-        refreshAllTabs().then(() => {
-          sendResponse({ result, snapshot: buildFullSnapshot() });
+    handleCommand(message.command as RemoteCommand).then(
+      (result) => {
+        setTimeout(() => {
+          refreshAllTabs().then(() => {
+            sendResponse({ result, snapshot: buildFullSnapshot() });
+          });
+        }, 100);
+      },
+      (err) => {
+        sendResponse({
+          result: { ok: false, error: errorText(err) },
+          snapshot: buildFullSnapshot()
         });
-      }, 100);
-    });
+      }
+    );
     return true;
   }
 

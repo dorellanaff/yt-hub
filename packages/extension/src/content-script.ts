@@ -12,6 +12,7 @@ declare global {
     __ytHubInitialized?: boolean;
     __ytHubListener?: YtHubMessageListener;
     __ytHubObserver?: MutationObserver;
+    __ytHubVideoCleanup?: () => void;
   }
 }
 
@@ -192,7 +193,14 @@ function isClickable(el: HTMLElement): boolean {
   if (el.getAttribute('aria-disabled') === 'true') return false;
   // Skip hidden duplicates (mini-player, off-screen bars): clicking them reports
   // success here but YT ignores them, which looked like a dead button.
-  return el.getClientRects().length > 0;
+  if (el.getClientRects().length === 0) return false;
+  try {
+    const cs = getComputedStyle(el);
+    if (cs.visibility === 'hidden' || cs.display === 'none' || cs.opacity === '0') return false;
+  } catch {
+    // ignore: layout check above already passed
+  }
+  return true;
 }
 
 function clickFirst(selectors: string[]): boolean {
@@ -223,7 +231,13 @@ function playPauseSelectors(): string[] {
 
 async function tryVideoPlay(video: HTMLVideoElement): Promise<boolean> {
   try {
-    await video.play();
+    // Bounded: a hung play() must not block the serialized command queue forever.
+    await Promise.race([
+      video.play(),
+      delay(3000).then(() => {
+        if (video.paused) throw new Error('play() timeout');
+      })
+    ]);
     return true;
   } catch {
     // AbortError when a load/pause interrupted play(): re-check instead of failing blind.
@@ -239,8 +253,12 @@ async function setPlaying(video: HTMLVideoElement, want?: boolean): Promise<{ ok
   if (video.paused === !target) return { ok: true };
   const wasPaused = video.paused;
   if (clickFirst(playPauseSelectors())) {
-    await delay(200);
-    if (video.paused !== wasPaused) return { ok: true };
+    // Poll up to ~1.2s: YT Music's click handler may flip `paused` late (track
+    // load); falling back too early would fight the still-pending click toggle.
+    for (let waited = 0; waited < 1200; waited += 100) {
+      await delay(100);
+      if (video.paused !== wasPaused) return { ok: true };
+    }
   }
   if (target) {
     return (await tryVideoPlay(video)) ? { ok: true } : { ok: false, error: 'No se pudo reproducir' };
@@ -433,11 +451,20 @@ async function executeCommand(
       try {
         // Mismo origen que la página: YouTube rechaza (403) la API desde el service worker.
         const req = buildSearchRequest(SITE, query);
-        const res = await fetch(req.url, {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(req.body)
-        });
+        // Bounded: commands are serialized, a hung fetch would block the queue.
+        const controller = new AbortController();
+        const abortTimer = setTimeout(() => controller.abort(), 10_000);
+        let res: Response;
+        try {
+          res = await fetch(req.url, {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(req.body),
+            signal: controller.signal
+          });
+        } finally {
+          clearTimeout(abortTimer);
+        }
         if (!res.ok) return { ok: false, error: `HTTP ${res.status}` };
         return { ok: true, results: parseSearchResponse(SITE, await res.json()) };
       } catch (err) {
@@ -505,6 +532,11 @@ async function executeCommand(
   } catch {
     // ignore
   }
+  try {
+    window.__ytHubVideoCleanup?.();
+  } catch {
+    // ignore
+  }
 
   let lastTimeBroadcast = 0;
   let mutationDebounce: number | null = null;
@@ -523,21 +555,35 @@ async function executeCommand(
     }
   };
 
+  const videoEvents = ['play', 'pause', 'ended', 'seeked', 'volumechange', 'loadedmetadata', 'durationchange'] as const;
+  const onTimeUpdate = () => {
+    const now = Date.now();
+    if (now - lastTimeBroadcast >= 900) {
+      lastTimeBroadcast = now;
+      pushState();
+    }
+  };
+  const detachVideo = (video: HTMLVideoElement): void => {
+    for (const ev of videoEvents) video.removeEventListener(ev, pushState);
+    video.removeEventListener('timeupdate', onTimeUpdate);
+  };
+
   const bindVideoEvents = () => {
     const video = getVideo();
     if (!video || video === boundVideo) return;
+    if (boundVideo) detachVideo(boundVideo);
     boundVideo = video;
 
-    for (const ev of ['play', 'pause', 'ended', 'seeked', 'volumechange', 'loadedmetadata', 'durationchange']) {
+    for (const ev of videoEvents) {
       video.addEventListener(ev, pushState);
     }
-    video.addEventListener('timeupdate', () => {
-      const now = Date.now();
-      if (now - lastTimeBroadcast >= 900) {
-        lastTimeBroadcast = now;
-        pushState();
-      }
-    });
+    video.addEventListener('timeupdate', onTimeUpdate);
+    // Stored on window so a re-injected copy can detach this copy's listeners
+    // instead of stacking duplicates on the same <video> element.
+    window.__ytHubVideoCleanup = () => {
+      detachVideo(video);
+      if (boundVideo === video) boundVideo = null;
+    };
   };
 
   const observer = new MutationObserver(() => {
@@ -556,17 +602,19 @@ async function executeCommand(
       return true;
     }
     if (message?.type === 'bg:command') {
-      const run = (): void => {
-        executeCommand(message.command as RemoteCommand)
-          .then((res) => {
-            window.setTimeout(pushState, 120);
-            // Second push: next/prev loads the new track a moment later.
-            window.setTimeout(pushState, 800);
-            sendResponse(res);
-          })
-          .catch((err) => {
-            sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
-          });
+      // MUST return the promise: `commandChain.then(run)` only waits for the
+      // next command if run() itself settles when executeCommand settles.
+      // (A void run() made the "serialization" a no-op — caught by reviewer.)
+      const run = async (): Promise<void> => {
+        try {
+          const res = await executeCommand(message.command as RemoteCommand);
+          window.setTimeout(pushState, 120);
+          // Second push: next/prev loads the new track a moment later.
+          window.setTimeout(pushState, 800);
+          sendResponse(res);
+        } catch (err) {
+          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+        }
       };
       commandChain = commandChain.then(run, run);
       return true;
