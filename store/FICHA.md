@@ -74,7 +74,7 @@ YT Hub is an independent project and is not affiliated with, sponsored by or end
 4. `04.png` — Varias computadoras, un solo control
 5. `05.png` — Control total, incluso con la pantalla bloqueada
 
-**Sitio web oficial / Soporte:** `https://yt-hub-remote.vercel.app` · soporte: `https://github.com/dorellanaff/yt-hub` *(el repo es privado: usa tu correo de contacto o crea un repo público solo para issues)*.
+**Sitio web oficial / Soporte:** `https://yt-hub-remote.vercel.app` · soporte: `https://github.com/dorellanaff/yt-hub` (repo público: issues ahí).
 
 ## 2. Pestaña "Privacy"
 
