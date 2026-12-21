@@ -17,7 +17,7 @@ Extensión (Chrome/Edge/Brave/Opera, Firefox experimental) ─wss─► Relay (C
 | Relay | Cloudflare Workers (cuenta personal) | `https://yt-hub-relay.yt-hub.workers.dev` (`/health` → `{"ok":true}`) |
 | PWA | Vercel, proyecto `yt-hub` (team `daniel-orellanas-projects`), auto-deploy desde `main` | `https://yt-hub-remote.vercel.app` |
 | Página de instalación de la extensión | misma PWA | `/extension.html` (zips Chrome y Firefox) |
-| Repo | GitHub personal `dorellanaff/yt-hub` (privado) | remoto SSH `git@github-dorellanaff:dorellanaff/yt-hub.git` |
+| Repo | GitHub personal `dorellanaff/yt-hub` (público desde 2026-12-21) | remoto SSH `git@github-dorellanaff:dorellanaff/yt-hub.git` |
 
 Variables en Vercel: `RELAY_URL` (Production/Preview/Development). El build de la extensión usa `RELAY_URL` y `REMOTE_URL` (fallback `VERCEL_PROJECT_PRODUCTION_URL`).
 
