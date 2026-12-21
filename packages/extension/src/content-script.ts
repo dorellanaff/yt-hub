@@ -1,9 +1,17 @@
 import { buildSearchRequest, parseSearchResponse } from '@yt-hub/shared';
 import type { LikeState, PlayerState, QueueItem, RemoteCommand, SearchResult, SiteKind } from '@yt-hub/shared';
 
+type YtHubMessageListener = (
+  message: any,
+  sender: chrome.runtime.MessageSender,
+  sendResponse: (response?: any) => void
+) => boolean;
+
 declare global {
   interface Window {
     __ytHubInitialized?: boolean;
+    __ytHubListener?: YtHubMessageListener;
+    __ytHubObserver?: MutationObserver;
   }
 }
 
@@ -179,15 +187,66 @@ function readState(): LocalPlayerSnapshot {
   };
 }
 
+function isClickable(el: HTMLElement): boolean {
+  if ((el as HTMLButtonElement).disabled) return false;
+  if (el.getAttribute('aria-disabled') === 'true') return false;
+  // Skip hidden duplicates (mini-player, off-screen bars): clicking them reports
+  // success here but YT ignores them, which looked like a dead button.
+  return el.getClientRects().length > 0;
+}
+
 function clickFirst(selectors: string[]): boolean {
   for (const sel of selectors) {
-    const el = document.querySelector<HTMLElement>(sel);
-    if (el) {
-      el.click();
-      return true;
+    for (const el of document.querySelectorAll<HTMLElement>(sel)) {
+      if (isClickable(el)) {
+        el.click();
+        return true;
+      }
     }
   }
   return false;
+}
+
+const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
+
+function playPauseSelectors(): string[] {
+  return SITE === 'ytmusic'
+    ? [
+        'ytmusic-player-bar .play-pause-button',
+        'ytmusic-player-bar [aria-label*="Play" i]',
+        'ytmusic-player-bar [aria-label*="Pause" i]',
+        'ytmusic-player-bar [aria-label*="Reproducir" i]',
+        'ytmusic-player-bar [aria-label*="Pausar" i]'
+      ]
+    : ['.ytp-play-button'];
+}
+
+async function tryVideoPlay(video: HTMLVideoElement): Promise<boolean> {
+  try {
+    await video.play();
+    return true;
+  } catch {
+    // AbortError when a load/pause interrupted play(): re-check instead of failing blind.
+    await delay(150);
+    return !video.paused;
+  }
+}
+
+/** Desired state if given, otherwise toggle. Clicks the player's own button first
+ *  (keeps YT Music's internal state in sync) and falls back to the <video> API. */
+async function setPlaying(video: HTMLVideoElement, want?: boolean): Promise<{ ok: boolean; error?: string }> {
+  const target = want ?? video.paused;
+  if (video.paused === !target) return { ok: true };
+  const wasPaused = video.paused;
+  if (clickFirst(playPauseSelectors())) {
+    await delay(200);
+    if (video.paused !== wasPaused) return { ok: true };
+  }
+  if (target) {
+    return (await tryVideoPlay(video)) ? { ok: true } : { ok: false, error: 'No se pudo reproducir' };
+  }
+  video.pause();
+  return { ok: true };
 }
 
 function normalizeHost(host: string): string {
@@ -240,22 +299,15 @@ async function executeCommand(
   switch (cmd.action) {
     case 'play': {
       if (!video) return { ok: false, error: 'No hay elemento de video en la pestaña' };
-      await video.play();
-      return { ok: true };
+      return setPlaying(video, true);
     }
     case 'pause': {
       if (!video) return { ok: false, error: 'No hay elemento de video en la pestaña' };
-      video.pause();
-      return { ok: true };
+      return setPlaying(video, false);
     }
     case 'toggle': {
       if (!video) return { ok: false, error: 'No hay elemento de video en la pestaña' };
-      if (video.paused) {
-        await video.play();
-      } else {
-        video.pause();
-      }
-      return { ok: true };
+      return setPlaying(video);
     }
     case 'next': {
       const clicked =
@@ -437,12 +489,29 @@ async function executeCommand(
   }
 }
 
-if (!window.__ytHubInitialized) {
+{
+  // On re-injection (extension reload/update: pre-existing tabs keep an orphaned
+  // script whose chrome.* calls throw) replace the old listener/observer instead
+  // of skipping registration — the old guard left those tabs unreachable until a
+  // manual page reload, so the first clicks after a reload did nothing.
   window.__ytHubInitialized = true;
+  try {
+    if (window.__ytHubListener) chrome.runtime.onMessage.removeListener(window.__ytHubListener);
+  } catch {
+    // ignore
+  }
+  try {
+    window.__ytHubObserver?.disconnect();
+  } catch {
+    // ignore
+  }
 
   let lastTimeBroadcast = 0;
   let mutationDebounce: number | null = null;
   let boundVideo: HTMLVideoElement | null = null;
+  // Serialize commands: a toggle/next arriving while play() is still pending
+  // used to race it (AbortError, or two toggles cancelling each other out).
+  let commandChain: Promise<void> = Promise.resolve();
 
   const pushState = () => {
     try {
@@ -478,26 +547,34 @@ if (!window.__ytHubInitialized) {
   });
 
   observer.observe(document.documentElement, { childList: true, subtree: true });
+  window.__ytHubObserver = observer;
 
-  chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+  const listener: YtHubMessageListener = (message, _sender, sendResponse) => {
     if (message?.type === 'bg:getState') {
       bindVideoEvents();
       sendResponse({ state: readState() });
       return true;
     }
     if (message?.type === 'bg:command') {
-      executeCommand(message.command as RemoteCommand)
-        .then((res) => {
-          window.setTimeout(pushState, 120);
-          sendResponse(res);
-        })
-        .catch((err) => {
-          sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
-        });
+      const run = (): void => {
+        executeCommand(message.command as RemoteCommand)
+          .then((res) => {
+            window.setTimeout(pushState, 120);
+            // Second push: next/prev loads the new track a moment later.
+            window.setTimeout(pushState, 800);
+            sendResponse(res);
+          })
+          .catch((err) => {
+            sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) });
+          });
+      };
+      commandChain = commandChain.then(run, run);
       return true;
     }
     return false;
-  });
+  };
+  window.__ytHubListener = listener;
+  chrome.runtime.onMessage.addListener(listener);
 
   bindVideoEvents();
   pushState();

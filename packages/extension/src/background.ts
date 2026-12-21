@@ -310,6 +310,39 @@ function findPwaTab(site: 'ytmusic' | 'youtube', preferredTabId?: number): numbe
   return null;
 }
 
+/**
+ * Sends a message to a tab's content script, injecting it and retrying once on
+ * failure. Without this, commands silently died on tabs opened before install /
+ * before an extension reload (orphaned script), discarded tabs, or while the
+ * script was not ready yet — the first click did nothing, the second worked.
+ */
+async function sendToTab<T>(tabId: number, message: unknown): Promise<T | undefined> {
+  try {
+    return (await chrome.tabs.sendMessage(tabId, message)) as T | undefined;
+  } catch {
+    try {
+      await chrome.scripting.executeScript({ target: { tabId }, files: ['content-script.js'] });
+    } catch {
+      return undefined;
+    }
+    try {
+      return (await chrome.tabs.sendMessage(tabId, message)) as T | undefined;
+    } catch {
+      return undefined;
+    }
+  }
+}
+
+/** Preferred tab if still known; otherwise refresh and fall back to the active/playing one. */
+async function resolveCommandTabId(preferred?: number): Promise<number | null> {
+  if (typeof preferred === 'number' && tabStates.has(preferred)) return preferred;
+  if (tabStates.size === 0 || typeof preferred === 'number') {
+    await refreshAllTabs();
+    if (typeof preferred === 'number' && tabStates.has(preferred)) return preferred;
+  }
+  return chooseActiveTabId();
+}
+
 async function handleSearch(command: RemoteCommand): Promise<{ ok: boolean; error?: string }> {
   const query = typeof command.query === 'string' ? command.query.trim().slice(0, 200) : '';
   if (!query) return { ok: false, error: 'Búsqueda vacía' };
@@ -326,16 +359,12 @@ async function handleSearch(command: RemoteCommand): Promise<{ ok: boolean; erro
   if (tabId === null) {
     payload.error = `Abre ${site === 'ytmusic' ? 'YT Music' : 'YouTube'} en el navegador`;
   } else {
-    try {
-      const res = (await chrome.tabs.sendMessage(tabId, {
-        type: 'bg:command',
-        command: { ...command, query, tabId }
-      })) as { ok: boolean; error?: string; results?: SearchResultsPayload['results'] } | undefined;
-      if (res?.ok) payload.results = res.results ?? [];
-      else payload.error = res?.error ?? 'Sin respuesta de la pestaña';
-    } catch (err) {
-      payload.error = err instanceof Error ? err.message : 'Error al buscar';
-    }
+    const res = await sendToTab<{ ok: boolean; error?: string; results?: SearchResultsPayload['results'] }>(tabId, {
+      type: 'bg:command',
+      command: { ...command, query, tabId }
+    });
+    if (res?.ok) payload.results = res.results ?? [];
+    else payload.error = res?.error ?? 'Sin respuesta de la pestaña';
   }
   if (ws?.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify({ type: 'ext:searchResults', payload }));
@@ -364,15 +393,11 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
       await chrome.tabs.create({ url: `${origin}/watch?v=${id}` });
       return { ok: true };
     }
-    try {
-      const res = (await chrome.tabs.sendMessage(tabId, {
-        type: 'bg:command',
-        command: { ...command, tabId }
-      })) as { ok: boolean; error?: string } | undefined;
-      return res ?? { ok: false, error: 'Sin respuesta de la pestaña' };
-    } catch (err) {
-      return { ok: false, error: err instanceof Error ? err.message : 'Error al reproducir' };
-    }
+    const res = await sendToTab<{ ok: boolean; error?: string }>(tabId, {
+      type: 'bg:command',
+      command: { ...command, tabId }
+    });
+    return res ?? { ok: false, error: 'Sin respuesta de la pestaña' };
   }
 
   if (command.action === 'navigate') {
@@ -400,14 +425,14 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
     }
     try {
       await focusWindowTab(pwaTabId);
-      const res = (await chrome.tabs.sendMessage(pwaTabId, {
-        type: 'bg:command',
-        command: { ...command, tabId: pwaTabId }
-      })) as { ok: boolean; error?: string } | undefined;
-      return res ?? { ok: false, error: 'Sin respuesta de la PWA' };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Error al navegar en la PWA' };
     }
+    const res = await sendToTab<{ ok: boolean; error?: string }>(pwaTabId, {
+      type: 'bg:command',
+      command: { ...command, tabId: pwaTabId }
+    });
+    return res ?? { ok: false, error: 'Sin respuesta de la PWA' };
   }
 
   if (command.action === 'selectTab') {
@@ -421,7 +446,9 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
     return { ok: false, error: 'Pestaña no encontrada' };
   }
 
-  const targetTabId = command.tabId ?? activeTabId ?? chooseActiveTabId();
+  // The remote always sends the tabId from its last snapshot, which goes stale
+  // when tabs are closed/reused: re-resolve instead of messaging a dead tab.
+  const targetTabId = await resolveCommandTabId(command.tabId ?? activeTabId ?? undefined);
   if (targetTabId === null) {
     return { ok: false, error: 'No hay pestañas de YouTube o YT Music abiertas' };
   }
@@ -431,15 +458,11 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
     return { ok: true };
   }
 
-  try {
-    const res = (await chrome.tabs.sendMessage(targetTabId, {
-      type: 'bg:command',
-      command
-    })) as { ok: boolean; error?: string } | undefined;
-    return res ?? { ok: false, error: 'Sin respuesta de la pestaña' };
-  } catch (err) {
-    return { ok: false, error: err instanceof Error ? err.message : 'Error al enviar comando a la pestaña' };
-  }
+  const res = await sendToTab<{ ok: boolean; error?: string }>(targetTabId, {
+    type: 'bg:command',
+    command: { ...command, tabId: targetTabId }
+  });
+  return res ?? { ok: false, error: 'Sin respuesta de la pestaña' };
 }
 
 function scheduleReconnect(): void {
@@ -633,7 +656,10 @@ chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   }
 });
 
-chrome.alarms.create('yt-hub-keepalive', { periodInMinutes: 1 });
+// 30s (Chrome's minimum alarm period): MV3 kills idle service workers after
+// ~30s and setInterval pings don't reliably keep it alive, so a 1-minute alarm
+// let the socket drop between wakes and commands were lost in that window.
+chrome.alarms.create('yt-hub-keepalive', { periodInMinutes: 0.5 });
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === 'yt-hub-keepalive') {
     if (!ws || ws.readyState !== WebSocket.OPEN) {

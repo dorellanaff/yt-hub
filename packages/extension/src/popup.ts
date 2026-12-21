@@ -342,10 +342,15 @@ async function sendCommand(action: CommandAction, value?: number, tabId?: number
       value,
       tabId: tabId ?? currentSnapshot?.activeTabId ?? undefined
     }
-  })) as { snapshot?: HubSnapshot };
+  })) as { snapshot?: HubSnapshot; result?: { ok: boolean; error?: string } };
 
   if (res?.snapshot) {
     renderSnapshot(res.snapshot, res.snapshot.extensionConnected);
+  }
+  if (res?.result && !res.result.ok && res.result.error) {
+    // Was silently swallowed: a dead tab looked like a dead button.
+    bridgeStatus.textContent = `Error: ${res.result.error}`;
+    bridgeDot.className = 'dot offline';
   }
 }
 

@@ -376,10 +376,21 @@ function showRemoteView(): void {
   remoteView.classList.remove('hidden');
 }
 
+/** Commands tapped while the socket is reconnecting (mobile/iOS routinely drops
+ *  it): queued and flushed on open instead of silently vanishing. */
+let pendingCommands: RemoteToServerMessage[] = [];
+
 function sendMessage(msg: RemoteToServerMessage): void {
   if (ws && ws.readyState === WebSocket.OPEN) {
     ws.send(JSON.stringify(msg));
+    return;
   }
+  if (msg.type !== 'command') return;
+  if (msg.action === 'seek' || msg.action === 'setVolume') {
+    // Only the latest intermediate value matters.
+    pendingCommands = pendingCommands.filter((m) => !(m.type === 'command' && m.action === msg.action));
+  }
+  if (pendingCommands.length < 20) pendingCommands.push(msg);
 }
 
 function sendCommand(action: CommandAction, value?: number, tabId?: number): void {
@@ -632,6 +643,9 @@ function connectWebSocket(token: string): void {
   socket.onopen = () => {
     setStatus('online', 'Conectado');
     sendMessage({ type: 'remote:requestSnapshot' });
+    const queued = pendingCommands;
+    pendingCommands = [];
+    for (const msg of queued) socket.send(JSON.stringify(msg));
     startPing(socket);
   };
 
