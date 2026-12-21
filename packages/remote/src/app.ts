@@ -395,8 +395,11 @@ function sendMessage(msg: RemoteToServerMessage): void {
   }
   if (msg.type !== 'command') return;
   if (COALESCE_ACTIONS.has(msg.action)) {
-    // Only the latest tap/value matters; a queued toggle + this toggle = no-op flash.
-    pendingCommands = pendingCommands.filter((p) => !(p.msg.type === 'command' && p.msg.action === msg.action));
+    // Only the latest tap/value for the SAME tab matters; a queued toggle +
+    // this toggle on the same tab = no-op flash.
+    pendingCommands = pendingCommands.filter(
+      (p) => !(p.msg.type === 'command' && p.msg.action === msg.action && p.msg.tabId === msg.tabId)
+    );
   }
   if (pendingCommands.length < 20) {
     pendingCommands.push({ msg, at: Date.now(), room: currentRoom ?? 'local' });

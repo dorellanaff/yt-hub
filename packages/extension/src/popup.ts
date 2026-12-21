@@ -208,9 +208,10 @@ async function generateCode(): Promise<void> {
 function renderSnapshot(snapshot: HubSnapshot, serverConnected: boolean): void {
   currentSnapshot = snapshot;
 
-  bridgeDot.className = `dot ${serverConnected ? 'online' : 'offline'}`;
+  const showingCommandError = Date.now() < commandErrorUntil;
+  bridgeDot.className = `dot ${showingCommandError || !serverConnected ? 'offline' : 'online'}`;
   const where = connectionMode === 'cloud' ? 'Relay en la nube' : 'Puente local';
-  if (Date.now() >= commandErrorUntil) {
+  if (!showingCommandError) {
     bridgeStatus.textContent = serverConnected ? 'Conectado' : 'Sin conexión';
   }
   bridgeDot.parentElement?.setAttribute(
@@ -355,6 +356,7 @@ async function sendCommand(action: CommandAction, value?: number, tabId?: number
   if (res?.snapshot) {
     renderSnapshot(res.snapshot, res.snapshot.extensionConnected);
   }
+  if (res?.result?.ok) commandErrorUntil = 0;
   if (res?.result && !res.result.ok && res.result.error) {
     // Was silently swallowed: a dead tab looked like a dead button. Kept for
     // 4s so the 1s snapshot refresh doesn't overwrite it instantly.

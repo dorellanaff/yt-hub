@@ -361,7 +361,7 @@ async function resolveCommandTabId(preferred?: number, strict = false): Promise<
     await refreshAllTabs();
     if (typeof preferred === 'number' && tabStates.has(preferred)) return preferred;
   }
-  if (strict && typeof preferred === 'number') return null;
+  if (strict) return null; // tab-relative action: never guess a tab
   return chooseActiveTabId();
 }
 
@@ -505,7 +505,14 @@ async function handleCommand(command: RemoteCommand): Promise<{ ok: boolean; err
     type: 'bg:command',
     command: { ...command, tabId: targetTabId }
   });
-  if (!out.value && !strictTab) {
+  // Only retry on a different tab when nothing received the message: on
+  // "message port closed" the first tab may already have executed it, and
+  // re-running toggle/next elsewhere would double-apply the command.
+  if (
+    !out.value &&
+    !strictTab &&
+    /receiving end does not exist|could not establish connection|no tab with id/i.test(out.error ?? '')
+  ) {
     // Known-but-dead tab: refresh once and retry on a DIFFERENT tab only.
     await refreshAllTabs();
     const retryTabId = chooseActiveTabId();
@@ -552,7 +559,7 @@ function connectWebSocket(): void {
     reconnectDelayMs = 1000;
     failedConnects = 0;
     startPing();
-    refreshAllTabs().then(() => sendStateToServer(true));
+    refreshAllTabs().catch(() => undefined).then(() => sendStateToServer(true));
   };
 
   ws.onmessage = (event) => {
@@ -562,7 +569,7 @@ function connectWebSocket(): void {
       if (msg.type === 'srv:ping') {
         ws?.send(JSON.stringify({ type: 'ext:pong', ts: msg.ts }));
       } else if (msg.type === 'srv:requestState') {
-        refreshAllTabs().then(() => sendStateToServer(true));
+        refreshAllTabs().catch(() => undefined).then(() => sendStateToServer(true));
       } else if (msg.type === 'srv:command') {
         const reply = (ok: boolean, error?: string): void => {
           if (ws?.readyState === WebSocket.OPEN) {
@@ -610,7 +617,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (message?.type === 'popup:getSnapshot') {
-    refreshAllTabs().then(() => {
+    refreshAllTabs().catch(() => undefined).then(() => {
       sendResponse({
         snapshot: buildFullSnapshot(),
         serverConnected: ws?.readyState === WebSocket.OPEN,
@@ -626,9 +633,9 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     handleCommand(message.command as RemoteCommand).then(
       (result) => {
         setTimeout(() => {
-          refreshAllTabs().then(() => {
-            sendResponse({ result, snapshot: buildFullSnapshot() });
-          });
+        refreshAllTabs().catch(() => undefined).then(() => {
+          sendResponse({ result, snapshot: buildFullSnapshot() });
+        });
         }, 100);
       },
       (err) => {

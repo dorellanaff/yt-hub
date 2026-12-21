@@ -172,6 +172,39 @@ async function main() {
     check('previous visible btn clicked ok', r.ok === true && env.prevBtn.clicks === 1, JSON.stringify({ r, clicks: env.prevBtn.clicks }));
   }
 
+  // --- slow button flip (400ms): poll must wait, fallback must NOT fire ---
+  {
+    const env = makeEnv(); vm.runInContext(code, env.ctx);
+    env.ppBtn.onClick = () => { setTimeout(() => { env.video.paused = !env.video.paused; }, 400); };
+    env.video.paused = true; env.video.playCalls = 0;
+    const r = await dispatch(env, { type: 'command', action: 'play' });
+    check('play slow-flip button (400ms): ok via button, no video.play fallback',
+      r.ok === true && env.video.paused === false && env.video.playCalls === 0 && env.ppBtn.clicks === 1,
+      JSON.stringify({ r, paused: env.video.paused, playCalls: env.video.playCalls, clicks: env.ppBtn.clicks }));
+  }
+
+  // --- dead button click (never flips): poll expires, fallback video.play fires ---
+  {
+    const env = makeEnv(); vm.runInContext(code, env.ctx);
+    env.ppBtn.onClick = () => {}; // YT ignores the click
+    env.video.paused = true; env.video.playCalls = 0;
+    const r = await dispatch(env, { type: 'command', action: 'play' });
+    check('play dead-click button: poll expires -> fallback video.play',
+      r.ok === true && env.video.paused === false && env.video.playCalls >= 1,
+      JSON.stringify({ r, paused: env.video.paused, playCalls: env.video.playCalls }));
+  }
+
+  // --- visibility:hidden button must not be clicked ---
+  {
+    const env = makeEnv(); vm.runInContext(code, env.ctx);
+    env.ppBtn._vs = 'hidden';
+    env.video.paused = true;
+    const r = await dispatch(env, { type: 'command', action: 'play' });
+    check('play visibility-hidden btn skipped, fallback used',
+      r.ok === true && env.video.paused === false && env.ppBtn.clicks === 0,
+      JSON.stringify({ r, paused: env.video.paused, clicks: env.ppBtn.clicks }));
+  }
+
   // --- SERIALIZATION (reviewer HIGH #1): two toggles back-to-back, slow play() ---
   {
     const env = makeEnv(); vm.runInContext(code, env.ctx);

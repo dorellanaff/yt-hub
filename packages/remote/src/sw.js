@@ -1,4 +1,4 @@
-const CACHE_NAME = 'yt-hub-shell-v18';
+const CACHE_NAME = 'yt-hub-shell-v19';
 const SHELL_PATHS = new Set([
   '/',
   '/index.html',

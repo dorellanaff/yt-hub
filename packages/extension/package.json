@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node ./build.mjs",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test:harness": "node ./test/content-script.harness.mjs"
+    "test:harness": "node ./build.mjs && node ./test/content-script.harness.mjs"
   },
   "dependencies": {
     "@yt-hub/shared": "*",
